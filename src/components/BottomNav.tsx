@@ -1,0 +1,64 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Home, Trophy, User } from 'lucide-react';
+import { ScreenType } from '../types/game';
+import { soundEngine } from '../utils/sound';
+
+interface Props {
+  active: ScreenType;
+  lang: 'ar' | 'en';
+  onNavigate: (screen: ScreenType) => void;
+}
+
+export const BottomNav: React.FC<Props> = ({ active, lang, onNavigate }) => {
+  const items: { id: ScreenType; labelAr: string; labelEn: string; icon: React.ReactNode }[] = [
+    { id: 'menu', labelAr: 'الرئيسية', labelEn: 'Home', icon: <Home className="w-5 h-5" /> },
+    { id: 'history', labelAr: 'التصنيف', labelEn: 'Rank', icon: <Trophy className="w-5 h-5" /> },
+    { id: 'profile', labelAr: 'حسابي', labelEn: 'Profile', icon: <User className="w-5 h-5" /> },
+  ];
+
+  return (
+    <div className="pointer-events-none fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] inset-x-0 z-30 px-4">
+      <nav className="pointer-events-auto max-w-[360px] mx-auto rounded-3xl bg-[#0c1126]/65 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)] p-1.5">
+        <div className="grid grid-cols-3 gap-1">
+          {items.map((item) => {
+            const isActive = active === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (active !== item.id) {
+                    soundEngine.playTap();
+                    onNavigate(item.id);
+                  }
+                }}
+                className={`relative flex flex-col items-center justify-center py-2 rounded-2xl transition-colors active:scale-95 ${
+                  isActive ? 'text-cyan-300' : 'text-slate-300/75 hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="floating-nav-pill"
+                    transition={{ type: 'spring', stiffness: 520, damping: 34 }}
+                    className="absolute inset-0 rounded-2xl bg-gradient-to-b from-cyan-400/20 to-purple-500/20 border border-cyan-300/35 shadow-[0_0_18px_rgba(34,211,238,0.22)]"
+                  />
+                )}
+                <motion.div
+                  animate={{ scale: isActive ? 1.08 : 1, y: isActive ? -1 : 0 }}
+                  transition={{ duration: 0.14 }}
+                  className="relative z-10"
+                >
+                  {item.icon}
+                </motion.div>
+                <span className="relative z-10 text-[10px] font-bold mt-0.5">
+                  {lang === 'ar' ? item.labelAr : item.labelEn}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+};

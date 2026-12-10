@@ -1,0 +1,425 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ACHIEVEMENTS, DAILY_REWARD_XP } from './data/achievements';
+import {
+  createDefaultProfile,
+  fetchOrCreateCloudProfile,
+  loadLocalHistory,
+  loadLocalProfile,
+  recordMatchToCloud,
+  saveLocalProfile,
+  signOutAccount,
+  supabase,
+  syncProfileToCloud,
+} from './lib/supabase';
+import {
+  AnimeUniverse,
+  GameMode,
+  GameSettings,
+  MatchRecord,
+  MultiplayerRoomState,
+  PlayerProfile,
+  RoundResolution,
+  ScreenType,
+} from './types/game';
+import { soundEngine } from './utils/sound';
+import { SplashScreen } from './components/SplashScreen';
+import { AuthScreen } from './components/AuthScreen';
+import { MainMenu } from './components/MainMenu';
+import { ModeSelectScreen } from './components/ModeSelectScreen';
+import { RoomLobbyScreen } from './components/RoomLobbyScreen';
+import { BattleArena } from './components/BattleArena';
+import { ResultsScreen } from './components/ResultsScreen';
+import { ProfileScreen } from './components/ProfileScreen';
+import { HistoryLeaderboardScreen } from './components/HistoryLeaderboardScreen';
+import { BottomNav } from './components/BottomNav';
+import { AnimePickerModal } from './components/AnimePickerModal';
+
+const SETTINGS_KEY = 'anime_clash_settings_v1';
+const TAB_ORDER: ScreenType[] = ['menu', 'history', 'profile'];
+
+function loadSettings(): GameSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GameSettings>;
+      return {
+        soundEnabled: parsed.soundEnabled ?? true,
+        musicEnabled: parsed.musicEnabled ?? false,
+        musicTrack: parsed.musicTrack ?? 'sawano',
+        hapticsEnabled: parsed.hapticsEnabled ?? true,
+        lang: parsed.lang ?? 'ar',
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    soundEnabled: true,
+    musicEnabled: false,
+    musicTrack: 'sawano',
+    hapticsEnabled: true,
+    lang: 'ar',
+  };
+}
+
+function applyXpGain(currentXp: number, currentLevel: number, addedXp: number) {
+  let xp = currentXp + addedXp;
+  let level = currentLevel;
+  while (xp >= level * 250) {
+    xp -= level * 250;
+    level += 1;
+  }
+  return { xp, level };
+}
+
+export default function App() {
+  const [screen, setScreen] = useState<ScreenType>('splash');
+  const [tabDirection, setTabDirection] = useState(1);
+  const prevTabRef = useRef<ScreenType>('menu');
+
+  const [profile, setProfile] = useState<PlayerProfile | null>(() => loadLocalProfile());
+  const [history, setHistory] = useState<MatchRecord[]>(() => loadLocalHistory());
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+
+  const [activeMode, setActiveMode] = useState<GameMode>('ai_normal');
+  const [animeFilter, setAnimeFilter] = useState<AnimeUniverse>('Random');
+  const [pendingTarget, setPendingTarget] = useState<
+    { type: 'mode'; mode: GameMode } | { type: 'lobby' } | null
+  >(null);
+  const [activeRoom, setActiveRoom] = useState<MultiplayerRoomState | null>(null);
+  const [roomRole, setRoomRole] = useState<'host' | 'guest'>('host');
+  const [lastResult, setLastResult] = useState<{
+    playerScore: number;
+    opponentScore: number;
+    opponentName: string;
+    xpEarned: number;
+    rankDelta: number;
+    newlyUnlockedAchievements: string[];
+    history: RoundResolution[];
+  } | null>(null);
+
+  const navigateTo = useCallback((next: ScreenType) => {
+    const prevIdx = TAB_ORDER.indexOf(prevTabRef.current);
+    const nextIdx = TAB_ORDER.indexOf(next);
+    if (prevIdx !== -1 && nextIdx !== -1) {
+      setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+      prevTabRef.current = next;
+    }
+    setScreen(next);
+  }, []);
+
+  // Sync HTML dir/lang and sound settings
+  useEffect(() => {
+    document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = settings.lang;
+    soundEngine.setSoundEnabled(settings.soundEnabled);
+    soundEngine.setMusicTrack(settings.musicTrack);
+    soundEngine.setMusicEnabled(settings.musicEnabled);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }, [settings]);
+
+  // Listen to Supabase Google OAuth session
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (data.session?.user) {
+        const cloudProfile = await fetchOrCreateCloudProfile(data.session.user);
+        setProfile(cloudProfile);
+        saveLocalProfile(cloudProfile);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        const cloudProfile = await fetchOrCreateCloudProfile(session.user);
+        setProfile(cloudProfile);
+        saveLocalProfile(cloudProfile);
+        setScreen((prev) => (prev === 'auth' || prev === 'splash' ? 'menu' : prev));
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleSplashComplete = useCallback(() => {
+    setScreen(profile ? 'menu' : 'auth');
+  }, [profile]);
+
+  const handlePlayAsGuest = (customName?: string) => {
+    const fresh = createDefaultProfile(
+      `guest-${Date.now()}`,
+      customName || (settings.lang === 'ar' ? 'مقاتل الظل' : 'Shadow Fighter'),
+      true
+    );
+    setProfile(fresh);
+    saveLocalProfile(fresh);
+    setScreen('menu');
+  };
+
+  const handleUpdateSettings = (patch: Partial<GameSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const canClaimDaily = useMemo(() => {
+    if (!profile) return false;
+    if (!profile.lastDailyClaim) return true;
+    const last = new Date(profile.lastDailyClaim).toDateString();
+    const today = new Date().toDateString();
+    return last !== today;
+  }, [profile]);
+
+  const handleClaimDaily = () => {
+    if (!profile || !canClaimDaily) return;
+    const nextStreak = (profile.dailyStreak % DAILY_REWARD_XP.length) + 1;
+    const xpReward = DAILY_REWARD_XP[nextStreak - 1];
+    const { xp, level } = applyXpGain(profile.xp, profile.level, xpReward);
+    const updated: PlayerProfile = {
+      ...profile,
+      xp,
+      level,
+      dailyStreak: nextStreak,
+      lastDailyClaim: new Date().toISOString(),
+    };
+    soundEngine.playWin();
+    setProfile(updated);
+    syncProfileToCloud(updated);
+  };
+
+  const handleStartMode = (mode: GameMode) => {
+    setPendingTarget({ type: 'mode', mode });
+  };
+
+  const handleOpenLobbyWithPicker = () => {
+    setPendingTarget({ type: 'lobby' });
+  };
+
+  const handleAnimeSelected = (chosen: AnimeUniverse) => {
+    setAnimeFilter(chosen);
+    const target = pendingTarget;
+    setPendingTarget(null);
+    if (!target) return;
+    if (target.type === 'lobby') {
+      navigateTo('lobby');
+    } else {
+      setActiveMode(target.mode);
+      setActiveRoom(null);
+      setScreen('battle');
+    }
+  };
+
+  const handlePvPReady = (room: MultiplayerRoomState, role: 'host' | 'guest') => {
+    setActiveMode('pvp_friend');
+    setActiveRoom(room);
+    setRoomRole(role);
+    setScreen('battle');
+  };
+
+  const handleMatchEnd = (summary: {
+    playerScore: number;
+    opponentScore: number;
+    opponentName: string;
+    history: RoundResolution[];
+    usedHiddenAndWon: boolean;
+  }) => {
+    if (!profile) return;
+    const isWin = summary.playerScore > summary.opponentScore;
+    const isDraw = summary.playerScore === summary.opponentScore;
+
+    const baseXp = isWin ? 120 : isDraw ? 70 : 45;
+    const rankDelta =
+      activeMode === 'ranked' || activeMode === 'pvp_friend'
+        ? isWin
+          ? 28
+          : isDraw
+          ? 4
+          : -16
+        : isWin
+        ? 10
+        : 0;
+
+    const newStreak = isWin ? profile.winStreak + 1 : 0;
+    const bestStreak = Math.max(profile.bestStreak, newStreak);
+
+    const previewLevel = applyXpGain(profile.xp, profile.level, baseXp).level;
+
+    const earnedAchs: string[] = [];
+    const checkAch = (id: string, cond: boolean) => {
+      if (cond && !profile.achievements.includes(id)) {
+        earnedAchs.push(id);
+      }
+    };
+    checkAch('first_victory', isWin);
+    checkAch('hidden_gambler', summary.usedHiddenAndWon);
+    checkAch('streak_3', bestStreak >= 3);
+    checkAch('expert_slayer', isWin && activeMode === 'ai_expert');
+    checkAch('level_5', previewLevel >= 5);
+
+    const achBonusXp = earnedAchs.reduce((acc, id) => {
+      const def = ACHIEVEMENTS.find((a) => a.id === id);
+      return acc + (def?.rewardXp ?? 0);
+    }, 0);
+
+    const totalXpEarned = baseXp + achBonusXp;
+    const { xp, level } = applyXpGain(profile.xp, profile.level, totalXpEarned);
+
+    const updatedProfile: PlayerProfile = {
+      ...profile,
+      xp,
+      level,
+      rankPoints: Math.max(0, profile.rankPoints + rankDelta),
+      wins: profile.wins + (isWin ? 1 : 0),
+      losses: profile.losses + (!isWin && !isDraw ? 1 : 0),
+      draws: profile.draws + (isDraw ? 1 : 0),
+      winStreak: newStreak,
+      bestStreak,
+      achievements: [...profile.achievements, ...earnedAchs],
+    };
+
+    const matchRec: MatchRecord = {
+      id: `m-${Date.now()}`,
+      opponentName: summary.opponentName,
+      mode: activeMode,
+      result: isWin ? 'win' : isDraw ? 'draw' : 'loss',
+      playerScore: summary.playerScore,
+      opponentScore: summary.opponentScore,
+      xpEarned: totalXpEarned,
+      rankDelta,
+      createdAt: new Date().toISOString(),
+    };
+
+    setProfile(updatedProfile);
+    setHistory((prev) => [matchRec, ...prev]);
+    syncProfileToCloud(updatedProfile);
+    recordMatchToCloud(updatedProfile.id, updatedProfile.isGuest, matchRec);
+
+    setLastResult({
+      ...summary,
+      xpEarned: totalXpEarned,
+      rankDelta,
+      newlyUnlockedAchievements: earnedAchs,
+    });
+    setScreen('results');
+  };
+
+  const handleSignOut = async () => {
+    await signOutAccount();
+    localStorage.removeItem('anime_clash_profile_v1');
+    setProfile(null);
+    setScreen('auth');
+  };
+
+  const isTabScreen = TAB_ORDER.includes(screen) && Boolean(profile);
+  const slideOffset = (settings.lang === 'ar' ? -1 : 1) * tabDirection * 28;
+
+  return (
+    <div className="min-h-[100dvh] bg-[#05060f] text-white anime-grid-bg overflow-x-hidden">
+      {screen === 'splash' && <SplashScreen onComplete={handleSplashComplete} />}
+
+      {screen === 'auth' && (
+        <AuthScreen lang={settings.lang} onPlayAsGuest={handlePlayAsGuest} />
+      )}
+
+      {isTabScreen && profile && (
+        <>
+          <motion.div
+            key={screen}
+            initial={{ opacity: 0.6, x: slideOffset }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {screen === 'menu' && (
+              <MainMenu
+                profile={profile}
+                settings={settings}
+                canClaimDaily={canClaimDaily}
+                onClaimDaily={handleClaimDaily}
+                onStartQuickMode={handleStartMode}
+                onNavigate={(s) =>
+                  s === 'lobby' ? handleOpenLobbyWithPicker() : navigateTo(s)
+                }
+                onToggleSound={() =>
+                  handleUpdateSettings({ soundEnabled: !settings.soundEnabled })
+                }
+              />
+            )}
+            {screen === 'history' && (
+              <HistoryLeaderboardScreen
+                profile={profile}
+                history={history}
+                settings={settings}
+              />
+            )}
+            {screen === 'profile' && (
+              <ProfileScreen
+                profile={profile}
+                settings={settings}
+                onUpdateSettings={handleUpdateSettings}
+                onSignOut={handleSignOut}
+              />
+            )}
+          </motion.div>
+
+          <BottomNav active={screen} lang={settings.lang} onNavigate={navigateTo} />
+        </>
+      )}
+
+      {screen === 'mode_select' && (
+        <ModeSelectScreen
+          lang={settings.lang}
+          onSelectMode={handleStartMode}
+          onOpenLobby={handleOpenLobbyWithPicker}
+          onBack={() => navigateTo('menu')}
+        />
+      )}
+
+      {screen === 'lobby' && profile && (
+        <RoomLobbyScreen
+          profile={profile}
+          animeFilter={animeFilter}
+          lang={settings.lang}
+          onMatchReady={handlePvPReady}
+          onBack={() => navigateTo('mode_select')}
+        />
+      )}
+
+      {screen === 'battle' && profile && (
+        <BattleArena
+          mode={activeMode}
+          animeFilter={animeFilter}
+          playerName={profile.username}
+          settings={settings}
+          onToggleSound={() => handleUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+          room={activeRoom}
+          myRole={roomRole}
+          onMatchEnd={handleMatchEnd}
+          onExit={() => navigateTo('menu')}
+        />
+      )}
+
+      {screen === 'results' && lastResult && (
+        <ResultsScreen
+          lang={settings.lang}
+          playerScore={lastResult.playerScore}
+          opponentScore={lastResult.opponentScore}
+          opponentName={lastResult.opponentName}
+          xpEarned={lastResult.xpEarned}
+          rankDelta={lastResult.rankDelta}
+          newlyUnlockedAchievements={lastResult.newlyUnlockedAchievements}
+          history={lastResult.history}
+          onRematch={() => setScreen('battle')}
+          onMainMenu={() => navigateTo('menu')}
+        />
+      )}
+
+      <AnimePickerModal
+        open={Boolean(pendingTarget)}
+        lang={settings.lang}
+        onSelect={handleAnimeSelected}
+        onClose={() => setPendingTarget(null)}
+      />
+    </div>
+  );
+}
