@@ -4,7 +4,9 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { STARTER_CARD_IDS } from '../data/characters';
 import { MatchRecord, PlayerProfile } from '../types/game';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
+  ?.replace(/\/rest\/v1\/?$/i, '')
+  .replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const NATIVE_AUTH_REDIRECT_URL = 'com.auramedelite.animeclash://login-callback';
 
