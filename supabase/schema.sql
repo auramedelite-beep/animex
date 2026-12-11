@@ -116,16 +116,25 @@ create table if not exists public.battle_rooms (
 
 alter table public.battle_rooms enable row level security;
 
+drop policy if exists "Anyone authenticated can read rooms" on public.battle_rooms;
 create policy "Anyone authenticated can read rooms"
-  on public.battle_rooms for select using (auth.role() = 'authenticated');
+  on public.battle_rooms for select to authenticated using (true);
 
+drop policy if exists "Authenticated users can create rooms" on public.battle_rooms;
 create policy "Authenticated users can create rooms"
-  on public.battle_rooms for insert with check (auth.uid() = host_id);
+  on public.battle_rooms for insert to authenticated with check (auth.uid() = host_id);
 
+drop policy if exists "Participants can update room" on public.battle_rooms;
 create policy "Participants can update room"
-  on public.battle_rooms for update using (
+  on public.battle_rooms for update to authenticated using (
     auth.uid() = host_id or auth.uid() = guest_id or guest_id is null
   );
+
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to anon, authenticated;
+grant insert, update on public.profiles to authenticated;
+grant select, insert on public.matches to authenticated;
+grant select, insert, update on public.battle_rooms to authenticated;
 
 -- Enable Realtime for battle_rooms
 alter publication supabase_realtime add table public.battle_rooms;
