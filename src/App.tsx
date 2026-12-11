@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { motion } from 'framer-motion';
 import { ACHIEVEMENTS, DAILY_REWARD_XP } from './data/achievements';
 import {
@@ -109,6 +111,38 @@ export default function App() {
     }
     setScreen(next);
   }, []);
+
+  // Handle Android hardware / gesture Back button
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const handleBack = () => {
+      if (pendingTarget) {
+        setPendingTarget(null);
+        return;
+      }
+      if (screen === 'lobby') {
+        navigateTo('mode_select');
+        return;
+      }
+      if (screen === 'mode_select' || screen === 'battle' || screen === 'results') {
+        navigateTo('menu');
+        return;
+      }
+      if (screen === 'history' || screen === 'profile') {
+        navigateTo('menu');
+        return;
+      }
+      if (screen === 'menu' || screen === 'auth' || screen === 'splash') {
+        CapacitorApp.exitApp();
+      }
+    };
+
+    const listenerPromise = CapacitorApp.addListener('backButton', handleBack);
+    return () => {
+      listenerPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [screen, pendingTarget, navigateTo]);
 
   // Sync HTML dir/lang and sound settings
   useEffect(() => {

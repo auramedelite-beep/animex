@@ -6,3 +6,8 @@ dist/
 .DS_Store
 شخصيات الانمي/
 موسيقى المعركة/
+*.apk
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
