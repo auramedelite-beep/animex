@@ -23,6 +23,7 @@ import {
   ScreenType,
 } from './types/game';
 import { soundEngine } from './utils/sound';
+import { setHapticsEnabled } from './utils/haptics';
 import { SplashScreen } from './components/SplashScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { MainMenu } from './components/MainMenu';
@@ -116,6 +117,7 @@ export default function App() {
     soundEngine.setSoundEnabled(settings.soundEnabled);
     soundEngine.setMusicTrack(settings.musicTrack);
     soundEngine.setMusicEnabled(settings.musicEnabled);
+    setHapticsEnabled(settings.hapticsEnabled);
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }, [settings]);
 

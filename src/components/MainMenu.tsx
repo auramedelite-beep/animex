@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { GameMode, GameSettings, PlayerProfile, ScreenType } from '../types/game';
+import { triggerHaptic } from '../utils/haptics';
 import { soundEngine } from '../utils/sound';
 
 interface Props {
@@ -119,6 +120,7 @@ export const MainMenu: React.FC<Props> = ({
           type="button"
           onClick={() => {
             soundEngine.playLockIn();
+            triggerHaptic('medium');
             onNavigate('mode_select');
           }}
           className="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 font-black text-base text-white flex items-center justify-center gap-2 shadow-lg shadow-purple-500/30 active:scale-95 transition"

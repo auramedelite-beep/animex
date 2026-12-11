@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Shuffle, Sparkles, X } from 'lucide-react';
 import { AnimeUniverse } from '../types/game';
+import { triggerHaptic } from '../utils/haptics';
 import { soundEngine } from '../utils/sound';
 
 interface Props {
@@ -106,6 +107,7 @@ export const AnimePickerModal: React.FC<Props> = ({ open, lang, onSelect, onClos
                   type="button"
                   onClick={() => {
                     soundEngine.playLockIn();
+                    triggerHaptic('medium');
                     onSelect(opt.id);
                   }}
                   className={`w-full rounded-2xl bg-gradient-to-r ${opt.gradient} border p-3 flex items-center justify-between text-start active:scale-95 transition`}

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { GameSettings, PlayerProfile } from '../types/game';
+import { triggerHaptic } from '../utils/haptics';
 import { MUSIC_TRACKS, soundEngine } from '../utils/sound';
 
 interface Props {
@@ -224,7 +225,11 @@ export const ProfileScreen: React.FC<Props> = ({
           icon={<Smartphone className="w-4 h-4 text-emerald-300" />}
           label={lang === 'ar' ? 'الاهتزاز (Haptic)' : 'Haptic Feedback'}
           checked={settings.hapticsEnabled}
-          onToggle={() => onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
+          onToggle={() => {
+            const next = !settings.hapticsEnabled;
+            onUpdateSettings({ hapticsEnabled: next });
+            if (next) triggerHaptic('medium', true);
+          }}
         />
 
         <button
@@ -253,6 +258,7 @@ export const ProfileScreen: React.FC<Props> = ({
             type="button"
             onClick={() => {
               soundEngine.playTap();
+              triggerHaptic('light');
               setActiveInfo(sec.key);
             }}
             className="w-full flex items-center justify-between py-2.5 px-2 rounded-xl hover:bg-white/5 active:scale-[0.99] transition text-xs font-bold text-slate-200"
@@ -314,7 +320,7 @@ export const ProfileScreen: React.FC<Props> = ({
         {lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}
       </button>
 
-      {/* Info Modal */}
+      {/* Info Modal (Frosted Glass) */}
       <AnimatePresence>
         {selectedInfo && (
           <motion.div
@@ -323,7 +329,7 @@ export const ProfileScreen: React.FC<Props> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={() => setActiveInfo(null)}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center p-3"
           >
             <motion.div
               initial={{ y: 24, opacity: 0, scale: 0.96 }}
@@ -331,7 +337,7 @@ export const ProfileScreen: React.FC<Props> = ({
               exit={{ y: 20, opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl bg-[#0e1228] border border-white/15 p-5 space-y-3 shadow-2xl"
+              className="w-full max-w-md rounded-3xl bg-white/[0.08] backdrop-blur-2xl backdrop-saturate-150 border border-white/25 p-5 space-y-3 shadow-[0_20px_60px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.22)]"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black text-white flex items-center gap-2">
