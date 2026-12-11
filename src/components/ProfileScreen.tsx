@@ -127,7 +127,7 @@ export const ProfileScreen: React.FC<Props> = ({
   return (
     <div className="min-h-[100dvh] max-w-md mx-auto p-4 pt-safe pb-24 space-y-4">
       {/* Profile Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#17123a] to-[#0c1024] border border-purple-500/35 p-4 flex items-center gap-3.5">
+      <div className="rounded-3xl bg-gradient-to-br from-[#22202a] to-[#11151d] border border-purple-500/35 p-4 flex items-center gap-3.5">
         <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-purple-600 p-[2px] shrink-0">
           {profile.avatarUrl && !avatarFailed ? (
             <img
@@ -135,14 +135,14 @@ export const ProfileScreen: React.FC<Props> = ({
               alt={profile.username}
               referrerPolicy="no-referrer"
               onError={() => setAvatarFailed(true)}
-              className="w-full h-full rounded-[14px] object-cover bg-[#0b0e22]"
+              className="w-full h-full rounded-[14px] object-cover bg-[#0b0e13]"
             />
           ) : (
-            <div className="w-full h-full rounded-[14px] bg-[#0b0e22] flex items-center justify-center font-display text-lg font-black text-cyan-300">
+            <div className="w-full h-full rounded-[14px] bg-[#0b0e13] flex items-center justify-center font-display text-lg font-black text-cyan-300">
               L{profile.level}
             </div>
           )}
-          <span className="absolute -bottom-1 -end-1 px-1.5 py-0.5 rounded-md bg-[#0b0e22] border border-cyan-400/60 font-display text-[9px] font-black text-cyan-300 shadow">
+          <span className="absolute -bottom-1 -end-1 px-1.5 py-0.5 rounded-md bg-[#0b0e13] border border-cyan-400/60 font-display text-[9px] font-black text-cyan-300 shadow">
             L{profile.level}
           </span>
         </div>
@@ -167,22 +167,22 @@ export const ProfileScreen: React.FC<Props> = ({
 
       {/* Stats Grid */}
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3">
           <p className="text-[10px] text-slate-400">{lang === 'ar' ? 'انتصارات' : 'Wins'}</p>
           <p className="font-display text-xl font-black text-emerald-300">{profile.wins}</p>
         </div>
-        <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3">
           <p className="text-[10px] text-slate-400">{lang === 'ar' ? 'هزائم' : 'Losses'}</p>
           <p className="font-display text-xl font-black text-rose-400">{profile.losses}</p>
         </div>
-        <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3">
+        <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3">
           <p className="text-[10px] text-slate-400">{lang === 'ar' ? 'تعادل' : 'Draws'}</p>
           <p className="font-display text-xl font-black text-cyan-300">{profile.draws}</p>
         </div>
       </div>
 
       {/* Settings */}
-      <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3.5 space-y-2.5">
+      <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3.5 space-y-2.5">
         <p className="text-xs font-extrabold text-slate-300">
           {lang === 'ar' ? 'الإعدادات والصوت' : 'Settings & Audio'}
         </p>
@@ -248,7 +248,7 @@ export const ProfileScreen: React.FC<Props> = ({
       </div>
 
       {/* How to Play, Rules, Privacy, Copyright */}
-      <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3.5 space-y-1.5">
+      <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3.5 space-y-1.5">
         <p className="text-xs font-extrabold text-slate-300 mb-1">
           {lang === 'ar' ? 'الدليل والقوانين' : 'Guide & Legal'}
         </p>

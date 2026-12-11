@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'ANIME CLASH',
   webDir: 'dist',
   android: {
-    backgroundColor: '#05060f',
+    backgroundColor: '#080a0e',
     allowMixedContent: false,
   },
   server: {

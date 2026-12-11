@@ -113,7 +113,7 @@ export const RoomLobbyScreen: React.FC<Props> = ({
       {!createdRoom ? (
         <div className="space-y-4">
           {/* Create Room Card */}
-          <div className="rounded-3xl bg-[#0e1228] border border-purple-500/35 p-5 space-y-3">
+          <div className="rounded-3xl bg-[#11151d] border border-purple-500/35 p-5 space-y-3">
             <div className="flex items-center gap-2.5">
               <Users className="w-5 h-5 text-purple-400" />
               <h2 className="text-base font-extrabold text-white">
@@ -142,7 +142,7 @@ export const RoomLobbyScreen: React.FC<Props> = ({
           </div>
 
           {/* Join Room Card */}
-          <div className="rounded-3xl bg-[#0e1228] border border-cyan-500/35 p-5 space-y-3">
+          <div className="rounded-3xl bg-[#11151d] border border-cyan-500/35 p-5 space-y-3">
             <h2 className="text-base font-extrabold text-white">
               {lang === 'ar' ? 'الدخول إلى غرفة صديق' : 'Join Friend Room'}
             </h2>
@@ -165,7 +165,7 @@ export const RoomLobbyScreen: React.FC<Props> = ({
           </div>
         </div>
       ) : (
-        <div className="rounded-3xl bg-[#0e1228] border border-purple-500/45 p-6 text-center space-y-4">
+        <div className="rounded-3xl bg-[#11151d] border border-purple-500/45 p-6 text-center space-y-4">
           <Loader2 className="w-10 h-10 text-cyan-300 animate-spin mx-auto" />
           <div>
             <p className="text-sm font-bold text-slate-300">

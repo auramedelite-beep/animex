@@ -53,7 +53,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
 ];
 
-export const DAILY_REWARD_XP = [100, 150, 200, 250, 350, 450, 750];
+export const FIRST_TIME_REWARD_XP = 100;
 
 export interface CardPackDef {
   id: string;

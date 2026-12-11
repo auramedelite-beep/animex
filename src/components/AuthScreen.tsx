@@ -6,9 +6,16 @@ import { isSupabaseConfigured, signInWithGoogle } from '../lib/supabase';
 interface Props {
   lang: 'ar' | 'en';
   onPlayAsGuest: (customName?: string) => void;
+  authCallbackError?: string | null;
+  onClearAuthCallbackError?: () => void;
 }
 
-export const AuthScreen: React.FC<Props> = ({ lang, onPlayAsGuest }) => {
+export const AuthScreen: React.FC<Props> = ({
+  lang,
+  onPlayAsGuest,
+  authCallbackError,
+  onClearAuthCallbackError,
+}) => {
   const [guestName, setGuestName] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -16,9 +23,13 @@ export const AuthScreen: React.FC<Props> = ({ lang, onPlayAsGuest }) => {
   const handleGoogle = async () => {
     setLoading(true);
     setErrorMsg(null);
-    const { error } = await signInWithGoogle();
-    if (error) {
-      setErrorMsg(error);
+    onClearAuthCallbackError?.();
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) setErrorMsg(error);
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : String(error));
+    } finally {
       setLoading(false);
     }
   };
@@ -51,7 +62,7 @@ export const AuthScreen: React.FC<Props> = ({ lang, onPlayAsGuest }) => {
       <motion.div
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="rounded-3xl bg-[#0d1126]/90 border border-white/10 p-5 space-y-4 shadow-2xl"
+        className="rounded-3xl bg-[#11151d]/90 border border-white/10 p-5 space-y-4 shadow-2xl"
       >
         <button
           type="button"
@@ -86,9 +97,9 @@ export const AuthScreen: React.FC<Props> = ({ lang, onPlayAsGuest }) => {
             : 'Sign in with Google'}
         </button>
 
-        {errorMsg && (
+        {(errorMsg || authCallbackError) && (
           <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl p-2.5 text-center">
-            {errorMsg}
+            {errorMsg || authCallbackError}
           </p>
         )}
 

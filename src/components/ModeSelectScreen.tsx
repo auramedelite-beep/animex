@@ -154,7 +154,7 @@ export const ModeSelectScreen: React.FC<Props> = ({
               soundEngine.playLockIn();
               onSelectMode(item.mode);
             }}
-            className={`w-full rounded-2xl bg-[#0e1228] border ${item.color} p-3.5 flex items-center justify-between active:scale-95 transition`}
+            className={`w-full rounded-2xl bg-[#11151d] border ${item.color} p-3.5 flex items-center justify-between active:scale-95 transition`}
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center">

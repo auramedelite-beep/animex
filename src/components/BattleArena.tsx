@@ -382,7 +382,7 @@ export const BattleArena: React.FC<Props> = ({
           </button>
 
           {/* Scoreboard Pill */}
-          <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-2xl bg-[#0d1126]/90 border border-white/10 shadow-lg">
+          <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-2xl bg-[#11151d]/90 border border-white/10 shadow-lg">
             <div className="text-center">
               <p className="text-[10px] text-cyan-300 font-bold truncate max-w-[74px]">
                 {playerName}
@@ -428,7 +428,7 @@ export const BattleArena: React.FC<Props> = ({
           <div className="space-y-2.5">
             {/* Opponent Intel Bar */}
             {isPvP ? (
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-[#0d1024]/90 border border-rose-500/30">
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-[#11151d]/90 border border-rose-500/30">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src={oppVisible.imageUrl}
@@ -450,7 +450,7 @@ export const BattleArena: React.FC<Props> = ({
                 </span>
               </div>
             ) : (
-              <div className="px-3 py-2 rounded-xl bg-[#0d1024]/90 border border-purple-500/30 text-center">
+              <div className="px-3 py-2 rounded-xl bg-[#11151d]/90 border border-purple-500/30 text-center">
                 <p className="text-[11px] font-bold text-purple-200">
                   {lang === 'ar'
                     ? 'اختر بطاقة واحدة — والذكاء الاصطناعي يأخذ البطاقة الأخرى!'
@@ -641,7 +641,7 @@ export const BattleArena: React.FC<Props> = ({
                 <motion.div
                   initial={{ y: 16, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
-                  className="rounded-2xl bg-[#0d1126]/95 border border-white/15 p-3 space-y-2.5"
+                  className="rounded-2xl bg-[#11151d]/95 border border-white/15 p-3 space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
                     <div className="text-center flex-1">
@@ -709,7 +709,7 @@ export const BattleArena: React.FC<Props> = ({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl bg-[#0e1228] border border-purple-500/40 p-4 space-y-3"
+              className="w-full max-w-md rounded-2xl bg-[#11151d] border border-purple-500/40 p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black text-white flex items-center gap-1.5">

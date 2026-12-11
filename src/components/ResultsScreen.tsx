@@ -89,11 +89,11 @@ export const ResultsScreen: React.FC<Props> = ({
       {/* Rewards & Round Summary */}
       <div className="space-y-3 my-4">
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="rounded-2xl bg-[#0e1228] border border-purple-500/30 p-3 text-center">
+          <div className="rounded-2xl bg-[#11151d] border border-purple-500/30 p-3 text-center">
             <p className="text-[10px] text-slate-400">XP</p>
             <p className="font-display text-lg font-black text-purple-300">+{xpEarned}</p>
           </div>
-          <div className="rounded-2xl bg-[#0e1228] border border-cyan-500/30 p-3 text-center">
+          <div className="rounded-2xl bg-[#11151d] border border-cyan-500/30 p-3 text-center">
             <p className="text-[10px] text-slate-400">Rank RP</p>
             <p
               className={`font-display text-lg font-black ${
@@ -114,7 +114,7 @@ export const ResultsScreen: React.FC<Props> = ({
         )}
 
         {/* Round-by-round mini log */}
-        <div className="rounded-2xl bg-[#0e1228] border border-white/10 p-3 space-y-1.5 max-h-40 overflow-y-auto">
+        <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3 space-y-1.5 max-h-40 overflow-y-auto">
           <p className="text-[11px] font-bold text-slate-400 mb-1">
             {lang === 'ar' ? 'ملخص الجولات' : 'Round Summary'}
           </p>

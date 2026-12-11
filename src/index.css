@@ -1,10 +1,47 @@
 @import "tailwindcss";
 
+@theme {
+  --color-cyan-100: #f9f0dc;
+  --color-cyan-200: #f2dfa9;
+  --color-cyan-300: #e8c982;
+  --color-cyan-400: #d5b05c;
+  --color-cyan-500: #b98f42;
+  --color-cyan-600: #96713c;
+  --color-cyan-700: #745735;
+  --color-cyan-800: #503e2b;
+  --color-cyan-900: #30271f;
+  --color-purple-100: #eee8f2;
+  --color-purple-200: #d7cce3;
+  --color-purple-300: #baabc9;
+  --color-purple-400: #9b84aa;
+  --color-purple-500: #756181;
+  --color-purple-600: #5b4968;
+  --color-purple-700: #45384f;
+  --color-purple-800: #30283a;
+  --color-purple-900: #201c27;
+  --color-blue-200: #c0ccd5;
+  --color-blue-300: #9aaab7;
+  --color-blue-400: #718493;
+  --color-blue-500: #526473;
+  --color-blue-600: #3b4b59;
+  --color-blue-700: #2d3946;
+  --color-blue-800: #202a35;
+  --color-blue-900: #151d25;
+  --color-sky-300: #b2c3ca;
+  --color-sky-400: #819ba1;
+  --color-sky-500: #5f7c82;
+  --color-amber-200: #f2dfa9;
+  --color-amber-300: #e8c982;
+  --color-amber-400: #d5b05c;
+  --color-amber-500: #b98f42;
+  --color-amber-600: #96713c;
+}
+
 @layer base {
   html,
   body {
     font-family: 'Cairo', 'Rajdhani', system-ui, -apple-system, sans-serif;
-    background-color: #05060f;
+    background-color: #080a0e;
     color: #ffffff;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
@@ -37,9 +74,10 @@
 /* Subtle Anime Speedlines Background */
 .anime-grid-bg {
   background-image:
-    radial-gradient(circle at 20% 15%, rgba(168, 85, 247, 0.16), transparent 45%),
-    radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.16), transparent 45%),
-    radial-gradient(circle at 50% 50%, rgba(239, 68, 68, 0.08), transparent 60%);
+    radial-gradient(circle at 20% 15%, rgba(213, 176, 92, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(91, 73, 104, 0.14), transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(119, 87, 53, 0.07), transparent 60%);
+  background-color: #080a0e;
 }
 
 /* Urgent Timer Shake */

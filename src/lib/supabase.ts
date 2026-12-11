@@ -1,9 +1,12 @@
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { STARTER_CARD_IDS } from '../data/characters';
 import { MatchRecord, PlayerProfile } from '../types/game';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const NATIVE_AUTH_REDIRECT_URL = 'com.auramedelite.animeclash://login-callback';
 
 export const isSupabaseConfigured = Boolean(
   SUPABASE_URL &&
@@ -17,6 +20,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
+        flowType: 'pkce',
       },
     })
   : null;
@@ -87,6 +91,33 @@ export function saveLocalHistory(records: MatchRecord[]): void {
   }
 }
 
+export async function clearMatchHistory(
+  profileId: string,
+  isGuest: boolean
+): Promise<string | null> {
+  if (supabase && !isGuest) {
+    const { count: existingCount, error: countError } = await supabase
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('player_id', profileId);
+
+    if (countError) return countError.message;
+
+    const { count: deletedCount, error: deleteError } = await supabase
+      .from('matches')
+      .delete({ count: 'exact' })
+      .eq('player_id', profileId);
+
+    if (deleteError) return deleteError.message;
+    if ((existingCount ?? 0) > 0 && deletedCount !== existingCount) {
+      return 'Supabase did not delete all match records. Check the matches DELETE policy.';
+    }
+  }
+
+  saveLocalHistory([]);
+  return null;
+}
+
 export async function signInWithGoogle(): Promise<{ error?: string }> {
   if (!supabase) {
     return {
@@ -94,13 +125,29 @@ export async function signInWithGoogle(): Promise<{ error?: string }> {
         'Supabase غير مُعد بعد. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في ملف .env لتفعيل Google OAuth.',
     };
   }
-  const { error } = await supabase.auth.signInWithOAuth({
+
+  const isNative = Capacitor.isNativePlatform();
+  const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: window.location.origin,
+      redirectTo: isNative ? NATIVE_AUTH_REDIRECT_URL : window.location.origin,
+      skipBrowserRedirect: isNative,
     },
   });
-  return error ? { error: error.message } : {};
+  if (error) return { error: error.message };
+
+  if (isNative) {
+    if (!data.url) return { error: 'Supabase did not return an OAuth URL.' };
+    try {
+      await Browser.open({ url: data.url });
+    } catch (openError) {
+      return {
+        error: openError instanceof Error ? openError.message : String(openError),
+      };
+    }
+  }
+
+  return {};
 }
 
 export async function signOutAccount(): Promise<void> {

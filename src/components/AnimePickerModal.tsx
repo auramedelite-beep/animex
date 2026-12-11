@@ -81,7 +81,7 @@ export const AnimePickerModal: React.FC<Props> = ({ open, lang, onSelect, onClos
             exit={{ y: 24, opacity: 0, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-[#0d1228] border border-white/15 p-4 space-y-3 shadow-2xl"
+            className="w-full max-w-md rounded-3xl bg-[#11151d] border border-white/15 p-4 space-y-3 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

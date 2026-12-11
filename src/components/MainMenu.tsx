@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bot,
   Crown,
@@ -10,17 +10,20 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
-import { GameMode, GameSettings, PlayerProfile, ScreenType } from '../types/game';
+import { AnimeUniverse, GameMode, GameSettings, PlayerProfile, ScreenType } from '../types/game';
 import { triggerHaptic } from '../utils/haptics';
 import { soundEngine } from '../utils/sound';
+import { ANIME_CHARACTERS, ANIME_SERIES } from '../data/characters';
 
 interface Props {
   profile: PlayerProfile;
   settings: GameSettings;
-  canClaimDaily: boolean;
-  onClaimDaily: () => void;
+  canClaimFirstTimeReward: boolean;
+  onClaimFirstTimeReward: () => void;
+  onChooseAnimeMode: (anime: AnimeUniverse, mode: 'ai' | 'friend') => void;
   onStartQuickMode: (mode: GameMode) => void;
   onNavigate: (screen: ScreenType) => void;
   onToggleSound: () => void;
@@ -29,8 +32,9 @@ interface Props {
 export const MainMenu: React.FC<Props> = ({
   profile,
   settings,
-  canClaimDaily,
-  onClaimDaily,
+  canClaimFirstTimeReward,
+  onClaimFirstTimeReward,
+  onChooseAnimeMode,
   onStartQuickMode,
   onNavigate,
   onToggleSound,
@@ -38,6 +42,7 @@ export const MainMenu: React.FC<Props> = ({
   const lang = settings.lang;
   const xpNeeded = profile.level * 250;
   const xpPct = Math.min(100, Math.round((profile.xp / xpNeeded) * 100));
+  const [selectedAnime, setSelectedAnime] = useState<AnimeUniverse | null>(null);
 
   return (
     <div className="min-h-[100dvh] max-w-md mx-auto p-4 pt-safe pb-24 space-y-4">
@@ -49,7 +54,7 @@ export const MainMenu: React.FC<Props> = ({
           className="flex items-center gap-2.5 text-start active:scale-95 transition"
         >
           <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-600 to-cyan-500 p-[2px]">
-            <div className="w-full h-full rounded-2xl bg-[#0b0e22] flex items-center justify-center font-display font-black text-sm text-cyan-300">
+            <div className="w-full h-full rounded-2xl bg-[#0b0e13] flex items-center justify-center font-display font-black text-sm text-cyan-300">
               L{profile.level}
             </div>
           </div>
@@ -95,7 +100,7 @@ export const MainMenu: React.FC<Props> = ({
       <motion.div
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#1b103f] via-[#0e1538] to-[#270c2b] border border-purple-400/35 p-5 shadow-[0_0_32px_rgba(168,85,247,0.22)]"
+        className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#22202a] via-[#141821] to-[#201b1a] border border-purple-400/35 p-5 shadow-[0_0_32px_rgba(213,176,92,0.14)]"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -130,11 +135,145 @@ export const MainMenu: React.FC<Props> = ({
         </button>
       </motion.div>
 
-      {/* Daily XP Reward Banner */}
-      {canClaimDaily && (
+      <section className="space-y-2.5" aria-labelledby="anime-worlds-heading">
+        <div className="flex items-end justify-between px-1">
+          <div>
+            <h3 id="anime-worlds-heading" className="text-sm font-black text-white">
+              {lang === 'ar' ? 'عوالم الأنمي المتاحة' : 'Available Anime Worlds'}
+            </h3>
+            <p className="mt-0.5 text-[10px] text-slate-400">
+              {lang === 'ar'
+                ? `${ANIME_CHARACTERS.length} شخصية عبر ${ANIME_SERIES.length - 1} عوالم`
+                : `${ANIME_CHARACTERS.length} characters across ${ANIME_SERIES.length - 1} worlds`}
+            </p>
+          </div>
+          <Sparkles className="mb-1 h-4 w-4 text-amber-300" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {ANIME_SERIES.filter((series) => series !== 'All').map((series, index) => {
+            const characterCount = ANIME_CHARACTERS.filter(
+              (character) => character.anime === series
+            ).length;
+
+            return (
+              <button
+                key={series}
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  triggerHaptic('light');
+                  setSelectedAnime(series);
+                }}
+                aria-haspopup="dialog"
+                className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-3 text-start transition hover:border-amber-300/40 active:scale-[0.98]"
+              >
+                <span className="font-display text-[9px] font-bold tracking-[0.18em] text-cyan-300/80">
+                  UNIVERSE 0{index + 1}
+                </span>
+                <p className="mt-1 text-sm font-extrabold text-white">{series}</p>
+                <p className="mt-0.5 text-[10px] text-slate-400">
+                  {lang === 'ar'
+                    ? `${characterCount} شخصية`
+                    : `${characterCount} characters`}
+                </p>
+                <span className="absolute inset-y-3 start-0 w-0.5 rounded-full bg-gradient-to-b from-amber-300/80 to-purple-400/60" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <AnimatePresence>
+        {selectedAnime && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSelectedAnime(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="anime-mode-heading"
+              initial={{ opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              onClick={(event) => event.stopPropagation()}
+              className="w-full max-w-sm space-y-4 rounded-3xl border border-amber-300/20 bg-[#11151d] p-5 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
+                    {selectedAnime}
+                  </p>
+                  <h2 id="anime-mode-heading" className="mt-1 text-lg font-black text-white">
+                    {lang === 'ar' ? 'اختر نوع المواجهة' : 'Choose Battle Mode'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAnime(null)}
+                  aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/5 text-slate-300 transition hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playLockIn();
+                    triggerHaptic('medium');
+                    onChooseAnimeMode(selectedAnime, 'ai');
+                    setSelectedAnime(null);
+                  }}
+                  className="flex min-h-32 flex-col items-start justify-between rounded-2xl border border-amber-300/25 bg-gradient-to-br from-amber-300/10 to-purple-500/10 p-4 text-start transition hover:border-amber-300/50 active:scale-[0.98]"
+                >
+                  <Bot className="h-6 w-6 text-amber-300" />
+                  <span>
+                    <span className="block text-sm font-black text-white">
+                      {lang === 'ar' ? 'ضد AI' : 'VS AI'}
+                    </span>
+                    <span className="mt-1 block text-[10px] text-slate-400">
+                      {lang === 'ar' ? 'اختر مستوى الصعوبة' : 'Choose difficulty'}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playLockIn();
+                    triggerHaptic('medium');
+                    onChooseAnimeMode(selectedAnime, 'friend');
+                    setSelectedAnime(null);
+                  }}
+                  className="flex min-h-32 flex-col items-start justify-between rounded-2xl border border-purple-300/25 bg-gradient-to-br from-purple-400/10 to-cyan-500/10 p-4 text-start transition hover:border-purple-300/50 active:scale-[0.98]"
+                >
+                  <Users className="h-6 w-6 text-purple-300" />
+                  <span>
+                    <span className="block text-sm font-black text-white">
+                      {lang === 'ar' ? 'ضد صديق' : 'VS Friend'}
+                    </span>
+                    <span className="mt-1 block text-[10px] text-slate-400">
+                      {lang === 'ar' ? 'أنشئ غرفة أو انضم' : 'Create or join a room'}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* One-time first-time XP reward */}
+      {canClaimFirstTimeReward && (
         <button
           type="button"
-          onClick={onClaimDaily}
+          onClick={onClaimFirstTimeReward}
           className="w-full rounded-2xl bg-gradient-to-r from-purple-500/20 to-cyan-500/20 border border-cyan-400/45 p-3.5 flex items-center justify-between active:scale-95 transition"
         >
           <div className="flex items-center gap-3">
@@ -143,10 +282,10 @@ export const MainMenu: React.FC<Props> = ({
             </div>
             <div className="text-start">
               <p className="text-xs font-extrabold text-cyan-200">
-                {lang === 'ar' ? 'مكافأة الخبرة اليومية جاهزة!' : 'Daily XP Boost Ready!'}
+                {lang === 'ar' ? 'مكافأة ترحيبية لمرة واحدة!' : 'One-Time Welcome Reward!'}
               </p>
               <p className="text-[11px] text-slate-300">
-                {lang === 'ar' ? 'اضغط لاستلام نقاط XP مجانية' : 'Tap to claim free XP boost'}
+                {lang === 'ar' ? 'اضغط لاستلام مكافأة XP الأولى' : 'Claim your first-time XP reward'}
               </p>
             </div>
           </div>
@@ -164,7 +303,7 @@ export const MainMenu: React.FC<Props> = ({
             soundEngine.playTap();
             onStartQuickMode('ai_normal');
           }}
-          className="rounded-2xl bg-[#0e1228] border border-cyan-500/30 p-3.5 text-start active:scale-95 transition"
+          className="rounded-2xl bg-[#11151d] border border-cyan-500/30 p-3.5 text-start active:scale-95 transition"
         >
           <Bot className="w-6 h-6 text-cyan-400 mb-2" />
           <p className="text-sm font-extrabold text-white">
@@ -181,7 +320,7 @@ export const MainMenu: React.FC<Props> = ({
             soundEngine.playTap();
             onNavigate('lobby');
           }}
-          className="rounded-2xl bg-[#0e1228] border border-purple-500/30 p-3.5 text-start active:scale-95 transition"
+          className="rounded-2xl bg-[#11151d] border border-purple-500/30 p-3.5 text-start active:scale-95 transition"
         >
           <Users className="w-6 h-6 text-purple-400 mb-2" />
           <p className="text-sm font-extrabold text-white">
@@ -200,7 +339,7 @@ export const MainMenu: React.FC<Props> = ({
           soundEngine.playTap();
           onStartQuickMode('ranked');
         }}
-        className="w-full rounded-2xl bg-[#0e1228] border border-amber-500/30 p-3.5 flex items-center justify-between active:scale-95 transition"
+        className="w-full rounded-2xl bg-[#11151d] border border-amber-500/30 p-3.5 flex items-center justify-between active:scale-95 transition"
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center">

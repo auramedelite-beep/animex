@@ -53,13 +53,13 @@ export const AnimeCardView: React.FC<Props> = ({
           initial={{ opacity: 0.95, scale: 0.75 }}
           animate={{ opacity: 0, scale: 1.35 }}
           transition={{ duration: 0.75, ease: 'easeOut' }}
-          className="pointer-events-none absolute -inset-2 rounded-2xl bg-gradient-to-tr from-purple-500 via-cyan-400 to-rose-500 blur-xl z-20"
+          className="pointer-events-none absolute -inset-2 rounded-2xl bg-gradient-to-tr from-purple-500 via-cyan-400 to-amber-400 blur-xl z-20"
         />
       )}
 
       {/* Selected Neon Ring */}
       {selected && (
-        <div className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-r from-purple-500 via-cyan-400 to-rose-500 opacity-85 blur-[4px] z-0" />
+        <div className="pointer-events-none absolute -inset-1 rounded-2xl bg-gradient-to-r from-purple-500 via-cyan-400 to-amber-400 opacity-85 blur-[4px] z-0" />
       )}
 
       {/* 3D Flip Container */}
@@ -70,7 +70,7 @@ export const AnimeCardView: React.FC<Props> = ({
       >
         {/* === FRONT FACE (Revealed Character) === */}
         <div
-          className={`backface-hidden absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-[#0b0e1e] border-2 ${
+          className={`backface-hidden absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-[#11151d] border-2 ${
             rarity.border
           } ${rarity.glow} flex flex-col`}
         >
@@ -79,7 +79,7 @@ export const AnimeCardView: React.FC<Props> = ({
               {/* Character Portrait Area */}
               <div className="relative flex-1 min-h-0 overflow-hidden">
                 <CharacterArt card={card} />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0e1e] via-[#0b0e1e]/25 to-black/50" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#11151d] via-[#11151d]/25 to-black/50" />
 
                 {/* Top Rarity Badge */}
                 <div className="absolute top-1.5 inset-x-1.5 flex items-center justify-between gap-1">
@@ -110,7 +110,7 @@ export const AnimeCardView: React.FC<Props> = ({
               </div>
 
               {/* Core Stats Grid (5 Stats) */}
-              <div className="shrink-0 px-1.5 py-1.5 bg-[#0a0d1c] border-t border-white/5">
+              <div className="shrink-0 px-1.5 py-1.5 bg-[#161a21] border-t border-white/5">
                 <div className="grid grid-cols-5 gap-1 text-center">
                   <StatMini
                     icon={<Flame className="w-2.5 h-2.5 text-rose-400" />}
@@ -154,16 +154,16 @@ export const AnimeCardView: React.FC<Props> = ({
         </div>
 
         {/* === BACK FACE (Mysterious Hidden Card) === */}
-        <div className="backface-hidden rotate-y-180 absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#140b2e] via-[#090d24] to-[#1e0924] border-2 border-purple-400/75 shadow-[0_0_26px_rgba(168,85,247,0.45)] flex flex-col items-center justify-center p-3">
+        <div className="backface-hidden rotate-y-180 absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#201d27] via-[#11151d] to-[#211d19] border-2 border-cyan-400/75 shadow-[0_0_26px_rgba(213,176,92,0.24)] flex flex-col items-center justify-center p-3">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/15 to-transparent animate-shimmer" />
           </div>
 
-          <div className="relative flex items-center justify-center w-16 h-16 rounded-full border-2 border-dashed border-cyan-400/60 bg-purple-950/50 shadow-[0_0_20px_rgba(34,211,238,0.35)]">
+          <div className="relative flex items-center justify-center w-16 h-16 rounded-full border-2 border-dashed border-cyan-400/60 bg-purple-950/50 shadow-[0_0_20px_rgba(213,176,92,0.2)]">
             <HelpCircle className="w-8 h-8 text-cyan-300 animate-pulse" />
           </div>
 
-          <p className="mt-2.5 font-display text-xs font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-300 to-rose-300 uppercase text-center">
+          <p className="mt-2.5 font-display text-xs font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-300 to-amber-300 uppercase text-center">
             HIDDEN POWER
           </p>
           <p className="mt-1 text-[10px] font-bold text-purple-200/90 text-center">

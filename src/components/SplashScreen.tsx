@@ -20,13 +20,13 @@ export const SplashScreen: React.FC<Props> = ({ onComplete }) => {
         transition={{ duration: 0.6, ease: 'easeOut' }}
         className="flex flex-col items-center text-center"
       >
-        <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-purple-600 via-blue-600 to-rose-500 p-[2px] shadow-[0_0_40px_rgba(168,85,247,0.6)]">
-          <div className="w-full h-full rounded-3xl bg-[#070917] flex items-center justify-center">
+        <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-purple-600 via-blue-600 to-cyan-500 p-[2px] shadow-[0_0_40px_rgba(213,176,92,0.2)]">
+          <div className="w-full h-full rounded-3xl bg-[#0b0d12] flex items-center justify-center">
             <Zap className="w-12 h-12 text-cyan-300" />
           </div>
         </div>
 
-        <h1 className="mt-6 font-display text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-400 to-rose-400">
+        <h1 className="mt-6 font-display text-3xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-400 to-amber-300">
           ANIME CLASH
         </h1>
         <p className="mt-1 font-display text-xs tracking-[0.3em] text-purple-300 uppercase">
@@ -38,7 +38,7 @@ export const SplashScreen: React.FC<Props> = ({ onComplete }) => {
             initial={{ x: '-100%' }}
             animate={{ x: '0%' }}
             transition={{ duration: 1.5, ease: 'easeInOut' }}
-            className="h-full bg-gradient-to-r from-purple-500 via-cyan-400 to-rose-500"
+            className="h-full bg-gradient-to-r from-purple-500 via-cyan-400 to-amber-500"
           />
         </div>
       </motion.div>

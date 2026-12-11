@@ -86,6 +86,11 @@ create policy "Users can view own matches"
 create policy "Users can insert own matches"
   on public.matches for insert with check (auth.uid() = player_id);
 
+drop policy if exists "Users can delete own matches" on public.matches;
+create policy "Users can delete own matches"
+  on public.matches for delete using (auth.uid() = player_id);
+grant delete on public.matches to authenticated;
+
 -- 3. Online Multiplayer Rooms (Server-Verified Hidden Cards & Choices)
 create table if not exists public.battle_rooms (
   id uuid primary key default gen_random_uuid(),
