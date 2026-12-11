@@ -123,11 +123,21 @@ export async function fetchOrCreateCloudProfile(user: {
     .eq('id', user.id)
     .maybeSingle();
 
+  const googleAvatar =
+    user.user_metadata?.avatar_url || user.user_metadata?.picture || undefined;
+
   if (data && !error) {
+    const resolvedAvatar = data.avatar_url ?? googleAvatar;
+    if (!data.avatar_url && googleAvatar) {
+      await supabase
+        .from('profiles')
+        .update({ avatar_url: googleAvatar })
+        .eq('id', user.id);
+    }
     return {
       id: data.id,
       username: data.username,
-      avatarUrl: data.avatar_url ?? undefined,
+      avatarUrl: resolvedAvatar,
       isGuest: false,
       xp: data.xp,
       level: data.level,
@@ -150,7 +160,7 @@ export async function fetchOrCreateCloudProfile(user: {
     user.user_metadata?.name ||
     user.email?.split('@')[0] ||
     'Anime Duelist';
-  const avatar = user.user_metadata?.avatar_url;
+  const avatar = googleAvatar;
 
   const fresh = createDefaultProfile(user.id, name, false, avatar);
   await supabase.from('profiles').upsert({

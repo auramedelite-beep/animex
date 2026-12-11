@@ -37,6 +37,7 @@ export const ProfileScreen: React.FC<Props> = ({
   const totalGames = profile.wins + profile.losses + profile.draws;
   const winRate = totalGames > 0 ? Math.round((profile.wins / totalGames) * 100) : 0;
   const [activeInfo, setActiveInfo] = useState<InfoSectionKey | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const infoSections: {
     key: InfoSectionKey;
@@ -126,10 +127,23 @@ export const ProfileScreen: React.FC<Props> = ({
     <div className="min-h-[100dvh] max-w-md mx-auto p-4 pt-safe pb-24 space-y-4">
       {/* Profile Header */}
       <div className="rounded-3xl bg-gradient-to-br from-[#17123a] to-[#0c1024] border border-purple-500/35 p-4 flex items-center gap-3.5">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-purple-600 p-[2px] shrink-0">
-          <div className="w-full h-full rounded-2xl bg-[#0b0e22] flex items-center justify-center font-display text-lg font-black text-cyan-300">
+        <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-purple-600 p-[2px] shrink-0">
+          {profile.avatarUrl && !avatarFailed ? (
+            <img
+              src={profile.avatarUrl}
+              alt={profile.username}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarFailed(true)}
+              className="w-full h-full rounded-[14px] object-cover bg-[#0b0e22]"
+            />
+          ) : (
+            <div className="w-full h-full rounded-[14px] bg-[#0b0e22] flex items-center justify-center font-display text-lg font-black text-cyan-300">
+              L{profile.level}
+            </div>
+          )}
+          <span className="absolute -bottom-1 -end-1 px-1.5 py-0.5 rounded-md bg-[#0b0e22] border border-cyan-400/60 font-display text-[9px] font-black text-cyan-300 shadow">
             L{profile.level}
-          </div>
+          </span>
         </div>
         <div className="flex-1 min-w-0">
           <h1 className="text-base font-black text-white truncate">{profile.username}</h1>
