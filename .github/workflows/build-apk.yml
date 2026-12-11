@@ -22,6 +22,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_GOOGLE_WEB_CLIENT_ID: 975773842950-8cofh170r66dpircmtog1ohrtg03arjl.apps.googleusercontent.com
         run: |
           npm ci
           npm run build

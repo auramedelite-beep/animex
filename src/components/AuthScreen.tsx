@@ -6,16 +6,9 @@ import { isSupabaseConfigured, signInWithGoogle } from '../lib/supabase';
 interface Props {
   lang: 'ar' | 'en';
   onPlayAsGuest: (customName?: string) => void;
-  authCallbackError?: string | null;
-  onClearAuthCallbackError?: () => void;
 }
 
-export const AuthScreen: React.FC<Props> = ({
-  lang,
-  onPlayAsGuest,
-  authCallbackError,
-  onClearAuthCallbackError,
-}) => {
+export const AuthScreen: React.FC<Props> = ({ lang, onPlayAsGuest }) => {
   const [guestName, setGuestName] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,7 +16,6 @@ export const AuthScreen: React.FC<Props> = ({
   const handleGoogle = async () => {
     setLoading(true);
     setErrorMsg(null);
-    onClearAuthCallbackError?.();
     try {
       const { error } = await signInWithGoogle();
       if (error) setErrorMsg(error);
@@ -97,9 +89,9 @@ export const AuthScreen: React.FC<Props> = ({
             : 'Sign in with Google'}
         </button>
 
-        {(errorMsg || authCallbackError) && (
+        {errorMsg && (
           <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-xl p-2.5 text-center">
-            {errorMsg || authCallbackError}
+            {errorMsg}
           </p>
         )}
 

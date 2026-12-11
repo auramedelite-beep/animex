@@ -1,5 +1,5 @@
-import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
+import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { STARTER_CARD_IDS } from '../data/characters';
 import { MatchRecord, PlayerProfile } from '../types/game';
@@ -8,7 +8,8 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
   ?.replace(/\/rest\/v1\/?$/i, '')
   .replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const NATIVE_AUTH_REDIRECT_URL = 'com.auramedelite.animeclash://login-callback';
+const GOOGLE_WEB_CLIENT_ID = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined;
+let googleSignInInitialization: Promise<void> | null = null;
 
 export const isSupabaseConfigured = Boolean(
   SUPABASE_URL &&
@@ -124,32 +125,62 @@ export async function signInWithGoogle(): Promise<{ error?: string }> {
   if (!supabase) {
     return {
       error:
-        'Supabase غير مُعد بعد. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في ملف .env لتفعيل Google OAuth.',
+        'Supabase غير مُعد بعد. أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY و VITE_GOOGLE_WEB_CLIENT_ID في إعدادات البناء.',
     };
   }
 
-  const isNative = Capacitor.isNativePlatform();
-  const { data, error } = await supabase.auth.signInWithOAuth({
+  if (Capacitor.isNativePlatform()) {
+    if (!GOOGLE_WEB_CLIENT_ID) {
+      return {
+        error: 'أضف VITE_GOOGLE_WEB_CLIENT_ID لإعداد تسجيل الدخول الأصلي عبر Google.',
+      };
+    }
+
+    try {
+      if (!googleSignInInitialization) {
+        googleSignInInitialization = GoogleSignIn.initialize({
+          clientId: GOOGLE_WEB_CLIENT_ID,
+        });
+      }
+
+      try {
+        await googleSignInInitialization;
+      } catch (error) {
+        googleSignInInitialization = null;
+        throw error;
+      }
+
+      const nonce = crypto.randomUUID();
+      const googleResult = await GoogleSignIn.signIn({ nonce });
+      const { error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: googleResult.idToken,
+        nonce,
+      });
+
+      if (error) return { error: error.message };
+      return {};
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === ErrorCode.SignInCanceled
+      ) {
+        return {};
+      }
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: isNative ? NATIVE_AUTH_REDIRECT_URL : window.location.origin,
-      skipBrowserRedirect: isNative,
+      redirectTo: window.location.origin,
       queryParams: { apikey: SUPABASE_ANON_KEY! },
     },
   });
   if (error) return { error: error.message };
-
-  if (isNative) {
-    if (!data.url) return { error: 'Supabase did not return an OAuth URL.' };
-    try {
-      await Browser.open({ url: data.url });
-    } catch (openError) {
-      return {
-        error: openError instanceof Error ? openError.message : String(openError),
-      };
-    }
-  }
-
   return {};
 }
 

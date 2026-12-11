@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { motion } from 'framer-motion';
 import { ACHIEVEMENTS, FIRST_TIME_REWARD_XP } from './data/achievements';
@@ -15,7 +14,6 @@ import {
   signOutAccount,
   supabase,
   syncProfileToCloud,
-  NATIVE_AUTH_REDIRECT_URL,
 } from './lib/supabase';
 import {
   AnimeUniverse,
@@ -87,8 +85,6 @@ export default function App() {
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadLocalProfile());
   const [history, setHistory] = useState<MatchRecord[]>(() => loadLocalHistory());
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
-  const [authCallbackError, setAuthCallbackError] = useState<string | null>(null);
-  const handledAuthCallbacksRef = useRef(new Set<string>());
 
   const [activeMode, setActiveMode] = useState<GameMode>('ai_normal');
   const [animeFilter, setAnimeFilter] = useState<AnimeUniverse>('Random');
@@ -188,59 +184,6 @@ export default function App() {
 
     return () => {
       listener.subscription.unsubscribe();
-    };
-  }, []);
-
-  useEffect(() => {
-    const client = supabase;
-    if (!client || !Capacitor.isNativePlatform()) return;
-    let active = true;
-
-    const handleAuthCallback = async (url: string) => {
-      if (!url.startsWith(NATIVE_AUTH_REDIRECT_URL)) return;
-      if (handledAuthCallbacksRef.current.has(url)) return;
-      handledAuthCallbacksRef.current.add(url);
-
-      try {
-        const callbackUrl = new URL(url);
-        const callbackError =
-          callbackUrl.searchParams.get('error_description') ??
-          callbackUrl.searchParams.get('error');
-        if (callbackError) throw new Error(callbackError);
-
-        const { error } = await client.auth.exchangeCodeForSession(url);
-        if (error) throw error;
-        if (active) setAuthCallbackError(null);
-      } catch (error) {
-        if (active) {
-          setAuthCallbackError(error instanceof Error ? error.message : String(error));
-        }
-      } finally {
-        try {
-          await Browser.close();
-        } catch (error) {
-          console.warn('Unable to close the OAuth browser window:', error);
-        }
-      }
-    };
-
-    const listenerPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
-      void handleAuthCallback(url);
-    });
-
-    void CapacitorApp.getLaunchUrl()
-      .then((launch) => {
-        if (launch?.url) return handleAuthCallback(launch.url);
-      })
-      .catch((error) => {
-        if (active) {
-          setAuthCallbackError(error instanceof Error ? error.message : String(error));
-        }
-      });
-
-    return () => {
-      active = false;
-      listenerPromise.then((listener) => listener.remove()).catch(() => {});
     };
   }, []);
 
@@ -443,8 +386,6 @@ export default function App() {
         <AuthScreen
           lang={settings.lang}
           onPlayAsGuest={handlePlayAsGuest}
-          authCallbackError={authCallbackError}
-          onClearAuthCallbackError={() => setAuthCallbackError(null)}
         />
       )}
 
