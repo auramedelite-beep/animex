@@ -132,6 +132,7 @@ export async function signInWithGoogle(): Promise<{ error?: string }> {
     options: {
       redirectTo: isNative ? NATIVE_AUTH_REDIRECT_URL : window.location.origin,
       skipBrowserRedirect: isNative,
+      queryParams: { apikey: SUPABASE_ANON_KEY! },
     },
   });
   if (error) return { error: error.message };
