@@ -1,7 +1,7 @@
 -- ============================================================================
 -- ANIME CLASH: Hidden Power — Supabase PostgreSQL Schema & Security Policies
--- Run this in your Supabase SQL Editor to enable Auth Profiles, Match History,
--- Ranked Leaderboard, Card Collection, and Server-Verified PvP Rooms.
+-- Run this in your Supabase SQL Editor for Auth Profiles and Match History.
+-- Apply friend-multiplayer.sql separately for secure Friend vs Friend matches.
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -83,15 +83,21 @@ alter table public.matches enable row level security;
 create policy "Users can view own matches"
   on public.matches for select using (auth.uid() = player_id);
 
-create policy "Users can insert own matches"
-  on public.matches for insert with check (auth.uid() = player_id);
+drop policy if exists "Users can insert own matches" on public.matches;
+drop policy if exists "Users can insert non PvP matches" on public.matches;
+create policy "Users can insert non PvP matches"
+  on public.matches
+  for insert
+  to authenticated
+  with check (auth.uid() = player_id and mode <> 'pvp_friend');
 
 drop policy if exists "Users can delete own matches" on public.matches;
 create policy "Users can delete own matches"
   on public.matches for delete using (auth.uid() = player_id);
 grant delete on public.matches to authenticated;
 
--- 3. Online Multiplayer Rooms (Server-Verified Hidden Cards & Choices)
+-- 3. Legacy room table retained for existing data; Friend vs Friend now uses
+-- friend-multiplayer.sql and its authenticated server-side API.
 create table if not exists public.battle_rooms (
   id uuid primary key default gen_random_uuid(),
   room_code text unique not null,
@@ -117,24 +123,11 @@ create table if not exists public.battle_rooms (
 alter table public.battle_rooms enable row level security;
 
 drop policy if exists "Anyone authenticated can read rooms" on public.battle_rooms;
-create policy "Anyone authenticated can read rooms"
-  on public.battle_rooms for select to authenticated using (true);
-
 drop policy if exists "Authenticated users can create rooms" on public.battle_rooms;
-create policy "Authenticated users can create rooms"
-  on public.battle_rooms for insert to authenticated with check (auth.uid() = host_id);
-
 drop policy if exists "Participants can update room" on public.battle_rooms;
-create policy "Participants can update room"
-  on public.battle_rooms for update to authenticated using (
-    auth.uid() = host_id or auth.uid() = guest_id or guest_id is null
-  );
+revoke all on public.battle_rooms from anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.profiles to anon, authenticated;
 grant insert, update on public.profiles to authenticated;
 grant select, insert on public.matches to authenticated;
-grant select, insert, update on public.battle_rooms to authenticated;
-
--- Enable Realtime for battle_rooms
-alter publication supabase_realtime add table public.battle_rooms;

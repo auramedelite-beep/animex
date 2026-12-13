@@ -12,7 +12,7 @@ export const CharacterArt: React.FC<Props> = React.memo(({ card, className = '' 
   if (failed || !card.imageUrl) {
     return (
       <div
-        className={`w-full h-full flex items-center justify-center font-display text-2xl font-black text-white/70 ${className}`}
+        className={`app-character-art-fallback w-full h-full flex items-center justify-center font-display text-2xl font-black text-white/70 ${className}`}
         style={{
           background: `linear-gradient(135deg, ${card.visual.bgGradient[0]}, ${card.visual.bgGradient[1]})`,
         }}

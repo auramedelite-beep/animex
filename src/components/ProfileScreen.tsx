@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Award,
@@ -9,8 +10,11 @@ import {
   HelpCircle,
   LogOut,
   Music,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
+  Sun,
+  Moon,
   Volume2,
   X,
 } from 'lucide-react';
@@ -18,10 +22,14 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { GameSettings, PlayerProfile } from '../types/game';
 import { triggerHaptic } from '../utils/haptics';
 import { MUSIC_TRACKS, soundEngine } from '../utils/sound';
+import type { UpdateUiState } from '../lib/appUpdates';
 
 interface Props {
   profile: PlayerProfile;
   settings: GameSettings;
+  updateUiState: UpdateUiState;
+  onCheckForUpdates: () => void;
+  onInstallAndroidUpdate: () => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onSignOut: () => void;
 }
@@ -31,10 +39,14 @@ type InfoSectionKey = 'how_to_play' | 'rules' | 'privacy' | 'copyright';
 export const ProfileScreen: React.FC<Props> = ({
   profile,
   settings,
+  updateUiState,
+  onCheckForUpdates,
+  onInstallAndroidUpdate,
   onUpdateSettings,
   onSignOut,
 }) => {
   const lang = settings.lang;
+  const isAndroidApp = Capacitor.getPlatform() === 'android';
   const totalGames = profile.wins + profile.losses + profile.draws;
   const winRate = totalGames > 0 ? Math.round((profile.wins / totalGames) * 100) : 0;
   const [activeInfo, setActiveInfo] = useState<InfoSectionKey | null>(null);
@@ -54,16 +66,16 @@ export const ProfileScreen: React.FC<Props> = ({
       titleEn: 'How to Play',
       icon: <HelpCircle className="w-4 h-4 text-cyan-300" />,
       pointsAr: [
-        '1. اختر نمط اللعب (ضد الذكاء الاصطناعي أو تحدي صديق) ثم حدد عالم الأنمي أو اختر "عشوائي".',
-        '2. في كل جولة تظهر أمامك بطاقتان: بطاقة مكشوفة واضحة الإحصائيات، وبطاقة مخفية غامضة.',
+        '1. اختر نمط اللعب (ضد الذكاء الاصطناعي أو تحدي صديق) ثم حدد عالم الأنمي للمواجهة.',
+        '2. في كل جولة تظهر أمامك بطاقتان: بطاقة مكشوفة بتقييم القوة، وبطاقة مخفية غامضة.',
         '3. لديك 20 ثانية لاختيار إحدى البطاقتين. إذا اخترت المخفية، تُكشف بحركة 3D وتُقارن مباشرة مع البطاقة الظاهرة.',
-        '4. الفائز بالجولة هو صاحب أعلى "قوة إجمالية" (مجموع Power + Speed + Intelligence + Durability + Energy).',
+        '4. لكل شخصية تقييم قوة موحد من 10 إلى 200، ويفوز بالجولة صاحب التقييم الأعلى.',
       ],
       pointsEn: [
-        '1. Choose a game mode (VS AI or VS Friend) and pick an Anime universe or Random.',
-        '2. Each round presents two cards: a Visible Card and a Mysterious Hidden Card.',
+        '1. Choose a game mode (VS AI or VS Friend) and pick an Anime universe.',
+        '2. Each round presents two cards: a Visible Card with its power rating and a Mysterious Hidden Card.',
         '3. You have 20 seconds to choose. Picking the Hidden Card triggers a 3D flip reveal and compares it against the Visible Card.',
-        '4. The card with the higher Total Power (Power + Speed + Intelligence + Durability + Energy) wins the round.',
+        '4. Each character has a unified power rating from 10 to 200; the higher rating wins the round.',
       ],
     },
     {
@@ -75,14 +87,14 @@ export const ProfileScreen: React.FC<Props> = ({
         '• تتكون مباريات الذكاء الاصطناعي والتصنيف من 10 جولات، ومباريات الأصدقاء من 5 جولات.',
         '• لا تتكرر أي شخصية خلال المباراة الواحدة حتى تنتهي جميع الجولات.',
         '• إذا انتهى عداد الـ 20 ثانية دون اختيار، يتم اختيار البطاقة المكشوفة تلقائياً.',
-        '• المقارنة عادلة وتعتمد حصراً على القوة الإجمالية الحقيقية للشخصية دون أي إضافات عشوائية.',
+        '• تعتمد المواجهة على تقييم القوة الموحد من 10 إلى 200 دون أرقام فرعية أو إضافات عشوائية.',
         '• تحصل على نقاط خبرة (XP) ونقاط تصنيف (RP) بعد كل مباراة لرفع مستواك وفتح الإنجازات.',
       ],
       pointsEn: [
         '• AI & Ranked matches consist of 10 rounds; Friend PvP matches consist of 5 rounds.',
         '• Characters do not repeat during the same match until the match ends.',
         '• If the 20-second timer expires, the Visible Card is automatically selected.',
-        '• Comparisons are strictly fair and based solely on each character’s canonical Total Power.',
+        '• Each round compares one unified character rating from 10 to 200 with no sub-stat totals.',
         '• Earn XP and Rank Points (RP) after every match to level up and unlock achievements.',
       ],
     },
@@ -127,7 +139,7 @@ export const ProfileScreen: React.FC<Props> = ({
   return (
     <div className="min-h-[100dvh] max-w-md mx-auto p-4 pt-safe pb-24 space-y-4">
       {/* Profile Header */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#22202a] to-[#11151d] border border-purple-500/35 p-4 flex items-center gap-3.5">
+      <div className="app-profile-header rounded-3xl bg-gradient-to-br from-[#22202a] to-[#11151d] border border-purple-500/35 p-4 flex items-center gap-3.5">
         <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-purple-600 p-[2px] shrink-0">
           {profile.avatarUrl && !avatarFailed ? (
             <img
@@ -190,12 +202,14 @@ export const ProfileScreen: React.FC<Props> = ({
         <SettingToggle
           icon={<Volume2 className="w-4 h-4 text-cyan-300" />}
           label={lang === 'ar' ? 'المؤثرات الصوتية' : 'Sound Effects'}
+          lang={lang}
           checked={settings.soundEnabled}
           onToggle={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
         />
         <SettingToggle
           icon={<Music className="w-4 h-4 text-purple-300" />}
           label={lang === 'ar' ? 'موسيقى المعركة' : 'Battle Music'}
+          lang={lang}
           checked={settings.musicEnabled}
           onToggle={() => onUpdateSettings({ musicEnabled: !settings.musicEnabled })}
         />
@@ -224,6 +238,7 @@ export const ProfileScreen: React.FC<Props> = ({
         <SettingToggle
           icon={<Smartphone className="w-4 h-4 text-emerald-300" />}
           label={lang === 'ar' ? 'الاهتزاز (Haptic)' : 'Haptic Feedback'}
+          lang={lang}
           checked={settings.hapticsEnabled}
           onToggle={() => {
             const next = !settings.hapticsEnabled;
@@ -231,6 +246,24 @@ export const ProfileScreen: React.FC<Props> = ({
             if (next) triggerHaptic('medium', true);
           }}
         />
+
+        <button
+          type="button"
+          onClick={() => onUpdateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
+          className="w-full flex items-center justify-between py-2 px-1 text-xs font-bold text-slate-200"
+        >
+          <span className="flex items-center gap-2">
+            {settings.theme === 'dark'
+              ? <Moon className="w-4 h-4 text-violet-300" />
+              : <Sun className="w-4 h-4 text-amber-400" />}
+            {lang === 'ar' ? 'المظهر' : 'Appearance'}
+          </span>
+          <span className="px-2.5 py-1 rounded-lg bg-white/10 text-cyan-300">
+            {settings.theme === 'dark'
+              ? lang === 'ar' ? 'ليلي' : 'Dark'
+              : lang === 'ar' ? 'نهاري' : 'Light'}
+          </span>
+        </button>
 
         <button
           type="button"
@@ -245,6 +278,93 @@ export const ProfileScreen: React.FC<Props> = ({
             {lang === 'ar' ? 'العربية' : 'English'}
           </span>
         </button>
+      </div>
+
+      <div className="rounded-2xl bg-[#11151d] border border-cyan-400/20 p-3.5 space-y-3">
+        <p className="text-xs font-extrabold text-slate-300">
+          {lang === 'ar' ? 'تحديثات التطبيق' : 'App Updates'}
+        </p>
+        <p className="text-[11px] leading-relaxed text-slate-400">
+          {!isAndroidApp
+            ? lang === 'ar'
+              ? 'تحديثات APK متاحة داخل تطبيق Android فقط.'
+              : 'APK updates are available in the Android app only.'
+            : updateUiState.status === 'checking'
+            ? lang === 'ar'
+              ? 'جارٍ التحقق من التحديثات...'
+              : 'Checking for updates...'
+            : updateUiState.status === 'installing'
+            ? lang === 'ar'
+              ? 'جارٍ تنزيل تحديث Android...'
+              : 'Downloading Android update...'
+            : updateUiState.status === 'installer-opened'
+            ? lang === 'ar'
+              ? 'تم فتح مثبت Android. وافق لإكمال التحديث.'
+              : 'Android installer opened. Confirm to finish the update.'
+            : updateUiState.status === 'error'
+            ? `${lang === 'ar' ? 'تعذر التحقق:' : 'Update check failed:'} ${updateUiState.error}`
+            : updateUiState.status === 'checked' && updateUiState.result.apkUpdate
+            ? `${lang === 'ar' ? 'يتوفر تحديث Android' : 'An Android update is available'} (${updateUiState.result.apkUpdate.versionName})`
+            : updateUiState.status === 'checked' && updateUiState.result.liveUpdatePrepared
+            ? lang === 'ar'
+              ? 'تم تجهيز تحديث اللعبة وسيُفعّل عند مغادرة التطبيق أو فتحه مرة أخرى.'
+              : 'A game update is ready and will apply when you leave or reopen the app.'
+            : updateUiState.status === 'checked'
+            ? lang === 'ar'
+              ? 'التطبيق محدّث.'
+              : 'The app is up to date.'
+            : lang === 'ar'
+            ? 'سيتحقق التطبيق من التحديثات تلقائيًا.'
+            : 'The app checks for updates automatically.'}
+        </p>
+        {isAndroidApp &&
+          updateUiState.status === 'checked' &&
+          updateUiState.result.liveUpdatePrepared &&
+          updateUiState.result.apkUpdate && (
+            <p className="text-[11px] leading-relaxed text-emerald-300">
+              {lang === 'ar'
+                ? 'تحديث اللعبة جاهز وسيُفعّل عند مغادرة التطبيق أو فتحه مرة أخرى.'
+                : 'The game update is ready and will apply when you leave or reopen the app.'}
+            </p>
+          )}
+        {updateUiState.status === 'installing' && (
+          <div className="space-y-1.5">
+            <div className="h-2 overflow-hidden rounded-full bg-black/40 border border-cyan-400/20">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500"
+                animate={{ width: `${updateUiState.progress ?? 0}%` }}
+              />
+            </div>
+            <p className="text-end font-display text-[10px] font-black text-cyan-200">
+              {updateUiState.progress ?? 0}%
+            </p>
+          </div>
+        )}
+        <div className="flex gap-2">
+          {isAndroidApp && (
+            <button
+              type="button"
+              onClick={onCheckForUpdates}
+              disabled={updateUiState.status === 'checking' || updateUiState.status === 'installing'}
+              className="flex-1 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/25 text-cyan-200 text-[11px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'تحقق الآن' : 'Check now'}
+            </button>
+          )}
+          {isAndroidApp &&
+            updateUiState.status === 'checked' &&
+            updateUiState.result.apkUpdate && (
+            <button
+              type="button"
+              onClick={onInstallAndroidUpdate}
+              className="flex-1 py-2.5 rounded-xl bg-purple-500/15 border border-purple-400/30 text-purple-200 text-[11px] font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              {lang === 'ar' ? 'تثبيت تحديث APK' : 'Install APK update'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* How to Play, Rules, Privacy, Copyright */}
@@ -368,11 +488,14 @@ export const ProfileScreen: React.FC<Props> = ({
 const SettingToggle: React.FC<{
   icon: React.ReactNode;
   label: string;
+  lang: 'ar' | 'en';
   checked: boolean;
   onToggle: () => void;
-}> = ({ icon, label, checked, onToggle }) => (
+}> = ({ icon, label, lang, checked, onToggle }) => (
   <button
     type="button"
+    role="switch"
+    aria-checked={checked}
     onClick={onToggle}
     className="w-full flex items-center justify-between py-1.5 px-1 text-xs font-bold text-slate-200"
   >
@@ -380,16 +503,28 @@ const SettingToggle: React.FC<{
       {icon}
       {label}
     </span>
-    <span
-      className={`w-10 h-5 rounded-full p-0.5 transition ${
-        checked ? 'bg-cyan-500' : 'bg-white/15'
-      }`}
-    >
+    <span className="flex items-center gap-2">
       <span
-        className={`block w-4 h-4 rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'
+        aria-hidden="true"
+        className={`min-w-9 text-[9px] font-black ${
+          checked ? 'text-emerald-300' : 'text-slate-400'
         }`}
-      />
+      >
+        {lang === 'ar'
+          ? checked ? 'مفعّل' : 'متوقف'
+          : checked ? 'ON' : 'OFF'}
+      </span>
+      <span
+        aria-hidden="true"
+        data-checked={checked}
+        className="app-setting-toggle-track w-11 h-6 rounded-full p-0.5 transition-colors"
+      >
+        <span
+          className={`app-setting-toggle-thumb block w-4 h-4 rounded-full transition-transform ${
+            checked ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-0'
+          }`}
+        />
+      </span>
     </span>
   </button>
 );

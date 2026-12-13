@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Shuffle, Sparkles, X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { AnimeUniverse } from '../types/game';
 import { triggerHaptic } from '../utils/haptics';
 import { soundEngine } from '../utils/sound';
@@ -19,13 +19,6 @@ const ANIME_OPTIONS: {
   subEn: string;
   gradient: string;
 }[] = [
-  {
-    id: 'Random',
-    label: 'Random (All Anime)',
-    subAr: 'اللعبة تختار عشوائياً من كل الأنميات',
-    subEn: 'Game picks randomly from all 150 characters',
-    gradient: 'from-cyan-500/25 via-purple-500/25 to-rose-500/25 border-cyan-400/50',
-  },
   {
     id: 'Attack on Titan',
     label: 'Attack on Titan',
@@ -60,6 +53,34 @@ const ANIME_OPTIONS: {
     subAr: '37 شخصية',
     subEn: '37 Characters',
     gradient: 'from-sky-500/25 to-slate-900/60 border-sky-400/40',
+  },
+  {
+    id: 'Solo Leveling',
+    label: 'Solo Leveling',
+    subAr: '34 شخصية',
+    subEn: '34 Characters',
+    gradient: 'from-violet-600/25 to-slate-950/60 border-violet-400/45',
+  },
+  {
+    id: 'Hunter x Hunter',
+    label: 'Hunter x Hunter',
+    subAr: '23 شخصية',
+    subEn: '23 Characters',
+    gradient: 'from-emerald-500/25 to-slate-950/60 border-emerald-400/45',
+  },
+  {
+    id: 'Black Clover',
+    label: 'Black Clover',
+    subAr: '30 شخصية',
+    subEn: '30 Characters',
+    gradient: 'from-lime-500/25 to-slate-950/60 border-lime-400/45',
+  },
+  {
+    id: 'Demon Slayer',
+    label: 'Demon Slayer',
+    subAr: '20 شخصية',
+    subEn: '20 Characters',
+    gradient: 'from-rose-500/25 to-slate-950/60 border-rose-400/45',
   },
 ];
 
@@ -114,12 +135,7 @@ export const AnimePickerModal: React.FC<Props> = ({ open, lang, onSelect, onClos
                 >
                   <div>
                     <p className="text-sm font-extrabold text-white flex items-center gap-1.5">
-                      {opt.id === 'Random' && <Shuffle className="w-4 h-4 text-cyan-300" />}
-                      {opt.id === 'Random'
-                        ? lang === 'ar'
-                          ? 'عشوائي (اللعبة تختار)'
-                          : 'Random (Game Picks)'
-                        : opt.label}
+                      {opt.label}
                     </p>
                     <p className="text-[11px] text-slate-300 mt-0.5">
                       {lang === 'ar' ? opt.subAr : opt.subEn}

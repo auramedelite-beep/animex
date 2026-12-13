@@ -56,11 +56,7 @@ export interface AnimeCard {
   imageUrl: string;
   rarity: Rarity;
   element: ElementType;
-  power: number;        // 40 - 100
-  speed: number;        // 40 - 100
-  intelligence: number; // 40 - 100
-  durability: number;   // 40 - 100
-  energy: number;       // 40 - 100
+  power: number; // Unified rating from 10 to 200
   specialAbility: SpecialAbility;
   visual: CharacterVisual;
 }
@@ -84,23 +80,7 @@ export interface RoundModifier {
 }
 
 export interface CombatBreakdown {
-  basePower: number;
-  speedBonus: number;
-  intelligenceBonus: number;
-  durabilityBonus: number;
-  energyBonus: number;
-  elementBonus: number;
-  hiddenBonus: number;
-  abilityBonus: number;
-  abilityActivated: boolean;
-  abilityNote: string;
-  abilityNoteAr: string;
-  modifierBonus: number;
-  isCritical: boolean;
-  criticalBonus: number;
-  isSpecialAttack: boolean;
-  specialAttackBonus: number;
-  totalScore: number;
+  powerRating: number;
 }
 
 export interface RoundResolution {
@@ -126,11 +106,13 @@ export type GameMode =
   | 'pvp_friend'
   | 'ranked';
 
+export type MatchOutcome = 'win' | 'loss' | 'draw';
+
 export interface MatchRecord {
   id: string;
   opponentName: string;
   mode: GameMode;
-  result: 'win' | 'loss' | 'draw';
+  result: MatchOutcome;
   playerScore: number;
   opponentScore: number;
   xpEarned: number;
@@ -183,12 +165,15 @@ export type ScreenType =
 export type MusicTrackId = 'sawano' | 'fukasawa' | 'sagisu';
 
 export type AnimeUniverse =
-  | 'Random'
   | 'Attack on Titan'
   | 'Bleach'
   | 'Dragon Ball'
   | 'Naruto'
-  | 'One Piece';
+  | 'One Piece'
+  | 'Solo Leveling'
+  | 'Hunter x Hunter'
+  | 'Black Clover'
+  | 'Demon Slayer';
 
 export interface GameSettings {
   soundEnabled: boolean;
@@ -196,28 +181,112 @@ export interface GameSettings {
   musicTrack: MusicTrackId;
   hapticsEnabled: boolean;
   lang: 'ar' | 'en';
+  theme: 'dark' | 'light';
+}
+
+export type FriendMatchStatus =
+  | 'waiting'
+  | 'ready'
+  | 'starting'
+  | 'round_active'
+  | 'round_result'
+  | 'finished'
+  | 'cancelled'
+  | 'aborted';
+
+export interface FriendMatchCardResult {
+  cardId: string;
+  choice: 'visible' | 'hidden';
+  autoSelected: boolean;
+  power: number;
+}
+
+export interface FriendRoundResult {
+  roundNumber: number;
+  winnerId: string | null;
+  host: FriendMatchCardResult;
+  guest: FriendMatchCardResult;
+  hostScore: number;
+  guestScore: number;
+}
+
+export interface FriendMatchReward {
+  xpEarned: number;
+  rankDelta: number;
+  achievements: string[];
+}
+
+export type FriendSeasonTier = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master';
+
+export interface FriendSeasonLeaderboardEntry {
+  rank: number;
+  playerId: string;
+  username: string;
+  rating: number;
+  tier: FriendSeasonTier;
+  wins: number;
+}
+
+export interface FriendSeasonReward {
+  seasonNumber: number;
+  tier: FriendSeasonTier;
+  coinsAwarded: number;
+  title: string;
+}
+
+export interface FriendSeasonState {
+  seasonNumber: number;
+  startsAt: string;
+  endsAt: string;
+  serverNow: string;
+  rating: number;
+  tier: FriendSeasonTier;
+  rank: number | null;
+  wins: number;
+  losses: number;
+  draws: number;
+  gamesPlayed: number;
+  leaderboard: FriendSeasonLeaderboardEntry[];
+  latestReward: FriendSeasonReward | null;
 }
 
 export interface MultiplayerRoomState {
   id: string;
   roomCode: string;
+  role: 'host' | 'guest';
   hostId: string;
   guestId: string | null;
   hostName: string;
   guestName: string | null;
-  status: 'waiting' | 'active' | 'finished';
+  hostAvatarUrl: string | null;
+  guestAvatarUrl: string | null;
+  status: FriendMatchStatus;
   currentRound: number;
   maxRounds: number;
   hostScore: number;
   guestScore: number;
-  hostVisibleCardId: string;
-  hostHiddenCardId: string;
-  guestVisibleCardId: string;
-  guestHiddenCardId: string;
-  modifierId: RoundModifierId;
-  hostChoice: 'visible' | 'hidden' | null;
-  guestChoice: 'visible' | 'hidden' | null;
-  animeFilter?: AnimeUniverse;
-  usedCardIds?: string[];
-  seed: string;
+  stateVersion: number;
+  serverNow: string;
+  startAt: string | null;
+  roundId: string | null;
+  roundStartedAt: string | null;
+  roundDeadline: string | null;
+  resultDeadline: string | null;
+  meReady: boolean;
+  opponentReady: boolean;
+  meConnected: boolean;
+  opponentConnected: boolean;
+  ownCards: { visibleCardId: string; hiddenCardId: string } | null;
+  ownChoice: 'visible' | 'hidden' | null;
+  opponentHasSelected: boolean;
+  meAcknowledged: boolean;
+  opponentAcknowledged: boolean;
+  roundResult: FriendRoundResult | null;
+  history: FriendRoundResult[];
+  winnerId: string | null;
+  finishReason: string | null;
+  rematchRequestedByMe: boolean;
+  rematchRequestedByOpponent: boolean;
+  rematchMatchId: string | null;
+  reward: FriendMatchReward | null;
 }

@@ -1,331 +1,233 @@
-import { ANIME_CHARACTERS } from '../data/characters';
-import { pickRoundModifier } from '../engine/combatEngine';
-import { AnimeUniverse, MultiplayerRoomState } from '../types/game';
+import { AnimeUniverse, FriendSeasonState, MultiplayerRoomState } from '../types/game';
 import { isSupabaseConfigured, supabase } from './supabase';
 
-function generateRoomCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+type CommandResponse = {
+  ok: boolean;
+  error?: string;
+  active?: boolean;
+  matchId?: string;
+  roomCode?: string;
+  role?: 'host' | 'guest';
+  rematchMatchId?: string | null;
+};
+
+type StateResponse = {
+  ok: boolean;
+  error?: string;
+  state?: MultiplayerRoomState;
+};
+
+type SeasonResponse = {
+  ok: boolean;
+  error?: string;
+  season?: FriendSeasonState;
+};
+
+type ReportResponse = {
+  ok: boolean;
+  error?: string;
+};
+
+async function ensureSignedIn(): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Online play is unavailable until Supabase is configured.');
   }
-  return code;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw new Error(error.message);
+  if (!data.session?.user) {
+    throw new Error('Sign in with Google to play online with a friend.');
+  }
 }
 
-function drawFourDistinctCardIds(
-  animeFilter: AnimeUniverse = 'Random',
-  excludeIds: string[] = []
-): [string, string, string, string] {
-  const base =
-    animeFilter && animeFilter !== 'Random'
-      ? ANIME_CHARACTERS.filter((c) => c.anime === animeFilter)
-      : ANIME_CHARACTERS;
-  const unused = base.filter((c) => !excludeIds.includes(c.id));
-  const pool = unused.length >= 4 ? unused : base.length >= 4 ? base : ANIME_CHARACTERS;
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  return [shuffled[0].id, shuffled[1].id, shuffled[2].id, shuffled[3].id];
+async function invokeFriendMatch<T extends CommandResponse | StateResponse | SeasonResponse | ReportResponse>(
+  body: Record<string, unknown>
+): Promise<T> {
+  await ensureSignedIn();
+  const { data, error } = await supabase!.functions.invoke<T>('friend-match', { body });
+  if (error) {
+    if (error.context instanceof Response) {
+      let serverError: string | null = null;
+      try {
+        const responseBody: unknown = await error.context.clone().json();
+        if (
+          responseBody &&
+          typeof responseBody === 'object' &&
+          'error' in responseBody &&
+          typeof responseBody.error === 'string'
+        ) {
+          serverError = responseBody.error;
+        }
+      } catch {
+        // Keep the SDK error when the response body is not JSON.
+      }
+      if (serverError) throw new Error(serverError);
+    }
+    throw new Error(error.message || 'The online match service could not be reached.');
+  }
+  if (!data?.ok) {
+    throw new Error(data?.error || 'The online match request was rejected.');
+  }
+  return data;
 }
 
-const LOCAL_ROOM_PREFIX = 'anime_clash_room_';
+async function command(
+  action: string,
+  values: Record<string, unknown> = {}
+): Promise<CommandResponse> {
+  const result = await invokeFriendMatch<CommandResponse>({
+    action,
+    requestId: crypto.randomUUID(),
+    ...values,
+  });
+  return result;
+}
+
+export async function getFriendMatchState(
+  matchId: string
+): Promise<MultiplayerRoomState> {
+  const result = await invokeFriendMatch<StateResponse>({ action: 'state', matchId });
+  if (!result.state) throw new Error('The server returned no match state.');
+  return result.state;
+}
+
+export async function getFriendSeasonState(): Promise<FriendSeasonState> {
+  const result = await invokeFriendMatch<SeasonResponse>({ action: 'season' });
+  if (!result.season) throw new Error('The server returned no seasonal ranking data.');
+  return result.season;
+}
+
+export async function reportFriendMatch(
+  matchId: string,
+  reason: 'cheating' | 'match_collusion' | 'invalid_result' | 'abusive_behavior'
+): Promise<void> {
+  const result = await invokeFriendMatch<ReportResponse>({
+    action: 'report',
+    matchId,
+    payload: { reason },
+    requestId: crypto.randomUUID(),
+  });
+  if (!result.ok) throw new Error(result.error || 'The report could not be submitted.');
+}
 
 export async function createBattleRoom(
-  hostId: string,
-  hostName: string,
-  animeFilter: AnimeUniverse = 'Random'
-): Promise<{ room: MultiplayerRoomState | null; error?: string }> {
-  const roomCode = generateRoomCode();
-  const seed = `${roomCode}-${Date.now()}`;
-  const [hv, hh, gv, gh] = drawFourDistinctCardIds(animeFilter);
-  const modifier = pickRoundModifier(1, seed);
-
-  const room: MultiplayerRoomState = {
-    id: crypto.randomUUID ? crypto.randomUUID() : `room-${Date.now()}`,
-    roomCode,
-    hostId,
-    guestId: null,
-    hostName,
-    guestName: null,
-    status: 'waiting',
-    currentRound: 1,
-    maxRounds: 5,
-    hostScore: 0,
-    guestScore: 0,
-    hostVisibleCardId: hv,
-    hostHiddenCardId: hh,
-    guestVisibleCardId: gv,
-    guestHiddenCardId: gh,
-    modifierId: modifier.id,
-    hostChoice: null,
-    guestChoice: null,
-    animeFilter,
-    usedCardIds: [hv, hh, gv, gh],
-    seed,
-  };
-
-  if (isSupabaseConfigured && supabase && !hostId.startsWith('guest-')) {
-    const { data, error } = await supabase
-      .from('battle_rooms')
-      .insert({
-        room_code: roomCode,
-        host_id: hostId,
-        host_name: hostName,
-        status: 'waiting',
-        current_round: 1,
-        max_rounds: 5,
-        round_state: {
-          hostVisibleCardId: hv,
-          hostHiddenCardId: hh,
-          guestVisibleCardId: gv,
-          guestHiddenCardId: gh,
-          modifierId: modifier.id,
-          animeFilter,
-          usedCardIds: [hv, hh, gv, gh],
-          seed,
-        },
-      })
-      .select()
-      .single();
-
-    if (error || !data) {
-      return { room: null, error: error?.message ?? 'Failed to create room' };
-    }
-    return {
-      room: {
-        ...room,
-        id: data.id,
-      },
-    };
-  }
-
-  // Local multi-tab fallback (works in 2 browser tabs on same device for testing)
-  localStorage.setItem(`${LOCAL_ROOM_PREFIX}${roomCode}`, JSON.stringify(room));
-  return { room };
+  animeFilter: AnimeUniverse
+): Promise<MultiplayerRoomState> {
+  const result = await command('create', { payload: { animeFilter } });
+  if (!result.matchId) throw new Error('The server did not create a match.');
+  return getFriendMatchState(result.matchId);
 }
 
-export async function joinBattleRoom(
-  roomCode: string,
-  guestId: string,
-  guestName: string
-): Promise<{ room: MultiplayerRoomState | null; error?: string }> {
-  const normalized = roomCode.trim().toUpperCase();
+export async function joinBattleRoom(roomCode: string): Promise<MultiplayerRoomState> {
+  const result = await command('join', { roomCode: roomCode.trim().toUpperCase() });
+  if (!result.matchId) throw new Error('The server did not return the joined match.');
+  return getFriendMatchState(result.matchId);
+}
 
-  if (isSupabaseConfigured && supabase && !guestId.startsWith('guest-')) {
-    const { data: existing, error: fetchErr } = await supabase
-      .from('battle_rooms')
-      .select('*')
-      .eq('room_code', normalized)
-      .maybeSingle();
+export async function findActiveFriendMatch(): Promise<
+  { room: MultiplayerRoomState; role: 'host' | 'guest' } | null
+> {
+  const result = await command('resume');
+  if (!result.active || !result.matchId || !result.role) return null;
+  const room = await getFriendMatchState(result.matchId);
+  return { room, role: result.role };
+}
 
-    if (fetchErr || !existing) {
-      return { room: null, error: 'الغرفة غير موجودة أو انتهت صلاحيتها.' };
-    }
-    if (existing.guest_id && existing.guest_id !== guestId) {
-      return { room: null, error: 'الغرفة ممتلئة بالفعل.' };
-    }
+export async function markFriendMatchReady(room: MultiplayerRoomState): Promise<void> {
+  await command('ready', { matchId: room.id });
+}
 
-    const { data: updated, error: updateErr } = await supabase
-      .from('battle_rooms')
-      .update({
-        guest_id: guestId,
-        guest_name: guestName,
-        status: 'active',
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', existing.id)
-      .select()
-      .single();
+export async function startFriendMatch(room: MultiplayerRoomState): Promise<void> {
+  await command('start', { matchId: room.id, stateVersion: room.stateVersion });
+}
 
-    if (updateErr || !updated) {
-      return { room: null, error: updateErr?.message ?? 'تعذر الانضمام للغرفة.' };
-    }
-
-    const rs = updated.round_state || {};
-    return {
-      room: {
-        id: updated.id,
-        roomCode: updated.room_code,
-        hostId: updated.host_id,
-        guestId: updated.guest_id,
-        hostName: updated.host_name,
-        guestName: updated.guest_name,
-        status: updated.status,
-        currentRound: updated.current_round,
-        maxRounds: updated.max_rounds,
-        hostScore: updated.host_score,
-        guestScore: updated.guest_score,
-        hostVisibleCardId: rs.hostVisibleCardId,
-        hostHiddenCardId: rs.hostHiddenCardId,
-        guestVisibleCardId: rs.guestVisibleCardId,
-        guestHiddenCardId: rs.guestHiddenCardId,
-        modifierId: rs.modifierId,
-        hostChoice: updated.host_choice,
-        guestChoice: updated.guest_choice,
-        seed: rs.seed,
-      },
-    };
-  }
-
-  // Local fallback
-  const raw = localStorage.getItem(`${LOCAL_ROOM_PREFIX}${normalized}`);
-  if (!raw) {
-    return { room: null, error: 'الغرفة غير موجودة. تأكد من رمز الغرفة.' };
-  }
-  const room = JSON.parse(raw) as MultiplayerRoomState;
-  room.guestId = guestId;
-  room.guestName = guestName;
-  room.status = 'active';
-  localStorage.setItem(`${LOCAL_ROOM_PREFIX}${normalized}`, JSON.stringify(room));
-  window.dispatchEvent(new StorageEvent('storage', { key: `${LOCAL_ROOM_PREFIX}${normalized}` }));
-  return { room };
+export async function cancelFriendMatch(room: MultiplayerRoomState): Promise<void> {
+  await command('cancel', { matchId: room.id });
 }
 
 export async function submitRoomChoice(
   room: MultiplayerRoomState,
-  role: 'host' | 'guest',
   choice: 'visible' | 'hidden'
 ): Promise<void> {
-  if (isSupabaseConfigured && supabase && !room.hostId.startsWith('guest-')) {
-    const patch =
-      role === 'host'
-        ? { host_choice: choice, updated_at: new Date().toISOString() }
-        : { guest_choice: choice, updated_at: new Date().toISOString() };
-    await supabase.from('battle_rooms').update(patch).eq('id', room.id);
-    return;
-  }
-
-  const key = `${LOCAL_ROOM_PREFIX}${room.roomCode}`;
-  const raw = localStorage.getItem(key);
-  if (!raw) return;
-  const latest = JSON.parse(raw) as MultiplayerRoomState;
-  if (role === 'host') latest.hostChoice = choice;
-  else latest.guestChoice = choice;
-  localStorage.setItem(key, JSON.stringify(latest));
+  if (!room.roundId) throw new Error('There is no active round to submit a choice for.');
+  await command('choose', {
+    matchId: room.id,
+    roundId: room.roundId,
+    stateVersion: room.stateVersion,
+    payload: { choice },
+  });
 }
 
-export async function advanceRoomToNextRound(
-  room: MultiplayerRoomState,
-  nextRound: number,
-  hostScore: number,
-  guestScore: number,
-  finished: boolean
-): Promise<void> {
-  const seed = `${room.roomCode}-r${nextRound}-${Date.now()}`;
-  const animeFilter = room.animeFilter ?? 'Random';
-  const prevUsed = room.usedCardIds ?? [];
-  const [hv, hh, gv, gh] = drawFourDistinctCardIds(animeFilter, prevUsed);
-  const nextUsed = [...prevUsed, hv, hh, gv, gh];
-  const modifier = pickRoundModifier(nextRound, seed);
+export async function acknowledgeFriendRound(room: MultiplayerRoomState): Promise<void> {
+  if (!room.roundId) throw new Error('There is no round result to acknowledge.');
+  await command('acknowledge', {
+    matchId: room.id,
+    roundId: room.roundId,
+    stateVersion: room.stateVersion,
+  });
+}
 
-  if (isSupabaseConfigured && supabase && !room.hostId.startsWith('guest-')) {
-    await supabase
-      .from('battle_rooms')
-      .update({
-        status: finished ? 'finished' : 'active',
-        current_round: nextRound,
-        host_score: hostScore,
-        guest_score: guestScore,
-        host_choice: null,
-        guest_choice: null,
-        round_state: {
-          hostVisibleCardId: hv,
-          hostHiddenCardId: hh,
-          guestVisibleCardId: gv,
-          guestHiddenCardId: gh,
-          modifierId: modifier.id,
-          animeFilter,
-          usedCardIds: nextUsed,
-          seed,
-        },
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', room.id);
-    return;
-  }
-
-  const key = `${LOCAL_ROOM_PREFIX}${room.roomCode}`;
-  const updated: MultiplayerRoomState = {
-    ...room,
-    status: finished ? 'finished' : 'active',
-    currentRound: nextRound,
-    hostScore,
-    guestScore,
-    hostChoice: null,
-    guestChoice: null,
-    hostVisibleCardId: hv,
-    hostHiddenCardId: hh,
-    guestVisibleCardId: gv,
-    guestHiddenCardId: gh,
-    modifierId: modifier.id,
-    usedCardIds: nextUsed,
-    seed,
-  };
-  localStorage.setItem(key, JSON.stringify(updated));
+export async function requestFriendRematch(
+  room: MultiplayerRoomState
+): Promise<string | null> {
+  const result = await command('rematch', { matchId: room.id });
+  return result.rematchMatchId ?? null;
 }
 
 export function subscribeToRoom(
   room: MultiplayerRoomState,
-  onUpdate: (updated: MultiplayerRoomState) => void
+  onUpdate: (updated: MultiplayerRoomState) => void,
+  onError: (error: Error) => void
 ): () => void {
-  if (isSupabaseConfigured && supabase && !room.hostId.startsWith('guest-')) {
-    const channel = supabase
-      .channel(`room-${room.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'battle_rooms',
-          filter: `id=eq.${room.id}`,
-        },
-        (payload) => {
-          const row = payload.new as Record<string, any>;
-          const rs = row.round_state || {};
-          onUpdate({
-            id: row.id,
-            roomCode: row.room_code,
-            hostId: row.host_id,
-            guestId: row.guest_id,
-            hostName: row.host_name,
-            guestName: row.guest_name,
-            status: row.status,
-            currentRound: row.current_round,
-            maxRounds: row.max_rounds,
-            hostScore: row.host_score,
-            guestScore: row.guest_score,
-            hostVisibleCardId: rs.hostVisibleCardId,
-            hostHiddenCardId: rs.hostHiddenCardId,
-            guestVisibleCardId: rs.guestVisibleCardId,
-            guestHiddenCardId: rs.guestHiddenCardId,
-            modifierId: rs.modifierId,
-            hostChoice: row.host_choice,
-            guestChoice: row.guest_choice,
-            seed: rs.seed,
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase?.removeChannel(channel);
-    };
+  if (!supabase || !isSupabaseConfigured) {
+    onError(new Error('Online play is unavailable until Supabase is configured.'));
+    return () => {};
   }
 
-  // Local storage polling + storage event for same-browser 2-tab testing
-  const key = `${LOCAL_ROOM_PREFIX}${room.roomCode}`;
-  let lastSnapshot = localStorage.getItem(key) ?? '';
-
-  const check = () => {
-    const raw = localStorage.getItem(key);
-    if (raw && raw !== lastSnapshot) {
-      lastSnapshot = raw;
-      onUpdate(JSON.parse(raw) as MultiplayerRoomState);
+  let stopped = false;
+  let inFlight = false;
+  let latestVersion = room.stateVersion;
+  const refresh = async () => {
+    if (stopped || inFlight) return;
+    inFlight = true;
+    try {
+      const state = await getFriendMatchState(room.id);
+      if (!stopped && state.stateVersion >= latestVersion) {
+        latestVersion = state.stateVersion;
+        onUpdate(state);
+      }
+    } catch (error) {
+      if (!stopped) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+    } finally {
+      inFlight = false;
     }
   };
 
-  window.addEventListener('storage', check);
-  const timer = window.setInterval(check, 400);
+  const channel = supabase
+    .channel(`friend-match-${room.id}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'friend_match_events',
+        filter: `match_id=eq.${room.id}`,
+      },
+      () => void refresh()
+    )
+    .subscribe((status) => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        onError(new Error('Realtime is reconnecting; match state is still being synchronized.'));
+      }
+    });
+
+  const timer = window.setInterval(() => void refresh(), 2000);
+  void refresh();
+
   return () => {
-    window.removeEventListener('storage', check);
-    clearInterval(timer);
+    stopped = true;
+    window.clearInterval(timer);
+    void supabase?.removeChannel(channel);
   };
 }

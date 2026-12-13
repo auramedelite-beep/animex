@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.update-signing-private.pem
+android/
+dist/
+node_modules/
+supabase/
+update-release/
+*.apk
+*.keystore
+*.jks

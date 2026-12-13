@@ -48,6 +48,29 @@
     touch-action: manipulation;
   }
 
+  :root {
+    --app-bg: #080a0e;
+    --app-panel: #11151d;
+    --app-panel-soft: rgba(17, 21, 29, 0.92);
+    --app-text: #ffffff;
+    --app-muted: #94a3b8;
+    --app-border: rgba(255, 255, 255, 0.10);
+    --app-grid-cyan: rgba(213, 176, 92, 0.10);
+    --app-grid-purple: rgba(91, 73, 104, 0.14);
+  }
+
+  :root[data-theme='light'] {
+    --app-bg: #eef3f8;
+    --app-panel: #ffffff;
+    --app-panel-soft: rgba(255, 255, 255, 0.94);
+    --app-text: #172033;
+    --app-muted: #5f6f82;
+    --app-border: rgba(51, 65, 85, 0.14);
+    --app-grid-cyan: rgba(14, 165, 233, 0.12);
+    --app-grid-purple: rgba(139, 92, 246, 0.10);
+    color-scheme: light;
+  }
+
   .font-display {
     font-family: 'Orbitron', 'Cairo', sans-serif;
   }
@@ -108,4 +131,232 @@
 
 .pt-safe {
   padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+:root[data-theme='light'] body {
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+:root[data-theme='light'] .app-theme-shell {
+  background-color: var(--app-bg) !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='light'] .anime-grid-bg {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(14, 165, 233, 0.14), transparent 42%),
+    radial-gradient(circle at 82% 82%, rgba(139, 92, 246, 0.11), transparent 44%),
+    linear-gradient(145deg, #f8fafc 0%, #eaf0f7 100%) !important;
+  background-color: #eef3f8 !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .bg-\[\#11151d\],
+:root[data-theme='light'] .app-theme-shell .bg-\[\#22202a\],
+:root[data-theme='light'] .app-theme-shell .bg-\[\#0b0e13\],
+:root[data-theme='light'] .app-theme-shell .bg-\[\#0b0d12\],
+:root[data-theme='light'] .app-theme-shell .bg-\[\#161a21\],
+:root[data-theme='light'] .app-theme-shell .bg-\[\#11151d\]\/90,
+:root[data-theme='light'] .app-theme-shell .bg-\[\#11151d\]\/95 {
+  background-color: var(--app-panel) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+  box-shadow: 0 10px 34px rgba(51, 65, 85, 0.07);
+}
+
+:root[data-theme='light'] .app-theme-shell .bg-black\/30,
+:root[data-theme='light'] .app-theme-shell .bg-black\/20,
+:root[data-theme='light'] .app-theme-shell .bg-black\/40,
+:root[data-theme='light'] .app-theme-shell .bg-black\/50,
+:root[data-theme='light'] .app-theme-shell .bg-white\/5,
+:root[data-theme='light'] .app-theme-shell .bg-white\/10,
+:root[data-theme='light'] .app-theme-shell .bg-white\/15,
+:root[data-theme='light'] .app-theme-shell .bg-white\/20 {
+  background-color: rgba(255, 255, 255, 0.72) !important;
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .text-white,
+:root[data-theme='light'] .app-theme-shell [class*="text-white/"],
+:root[data-theme='light'] .app-theme-shell [class*="text-slate-200"],
+:root[data-theme='light'] .app-theme-shell [class*="text-slate-300"] {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-slate-400"],
+:root[data-theme='light'] .app-theme-shell [class*="text-slate-500"] {
+  color: var(--app-muted) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-cyan-"],
+:root[data-theme='light'] .app-theme-shell [class*="text-sky-"] {
+  color: #07566b !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-amber-"]:not([class*="text-amber-100"]) {
+  color: #65400f !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-purple-"],
+:root[data-theme='light'] .app-theme-shell [class*="text-violet-"] {
+  color: #56336f !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-emerald-"] {
+  color: #14532d !important;
+}
+
+:root[data-theme='light'] .app-theme-shell [class*="text-rose-"] {
+  color: #9f1239 !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .border-white\/10,
+:root[data-theme='light'] .app-theme-shell .border-white\/15,
+:root[data-theme='light'] .app-theme-shell .border-white\/5,
+:root[data-theme='light'] .app-theme-shell .border-white\/20 {
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .placeholder\:text-slate-400::placeholder {
+  color: var(--app-muted) !important;
+  opacity: 1;
+}
+
+.app-theme-shell .app-setting-toggle-track {
+  background-color: #64748b;
+  border: 1px solid #94a3b8;
+}
+
+.app-theme-shell .app-setting-toggle-track[data-checked='true'] {
+  background-color: #b98f42;
+  border-color: #d5b05c;
+}
+
+.app-theme-shell .app-setting-toggle-thumb {
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.4);
+}
+
+:root[data-theme='light'] .app-theme-shell .app-setting-toggle-track[data-checked='true'] {
+  background-color: #07566b;
+  border-color: #07566b;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-profile-header,
+:root[data-theme='light'] .app-theme-shell .app-menu-hero {
+  background-image: linear-gradient(135deg, #ffffff 0%, #f1eafb 55%, #e1f0f3 100%) !important;
+  border-color: rgba(86, 51, 111, 0.3) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-hero {
+  box-shadow: 0 16px 42px rgba(51, 65, 85, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-title {
+  color: #172033 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-subtitle {
+  color: #3f3152 !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-season {
+  background-color: rgba(7, 86, 107, 0.1) !important;
+  border-color: rgba(7, 86, 107, 0.35) !important;
+  color: #07566b !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-mystery-card {
+  background-image: linear-gradient(145deg, #07566b, #56336f) !important;
+  background-color: #07566b !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 8px 18px rgba(7, 86, 107, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-menu-mystery-icon {
+  color: #ffffff !important;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.35));
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: rgba(71, 85, 105, 0.2) !important;
+  box-shadow: 0 12px 36px rgba(30, 41, 59, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav button {
+  color: #475569 !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav button[aria-current='page'] {
+  color: #07566b !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav-active {
+  background-image: linear-gradient(145deg, rgba(8, 145, 178, 0.16), rgba(91, 52, 118, 0.1)) !important;
+  border-color: rgba(8, 115, 145, 0.3) !important;
+  box-shadow: 0 2px 8px rgba(8, 115, 145, 0.1) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav-hint {
+  color: #172033 !important;
+  background: #ffffff !important;
+  border: 1px solid var(--app-border);
+}
+
+:root[data-theme='light'] .app-theme-shell .app-bottom-nav-scrubbing {
+  box-shadow: 0 0 0 2px rgba(8, 115, 145, 0.16), 0 6px 16px rgba(30, 41, 59, 0.16) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-anime-card-art-overlay {
+  background-image: linear-gradient(to top, rgba(248, 250, 252, 0.98), rgba(248, 250, 252, 0.58) 42%, rgba(15, 23, 42, 0.12)) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-anime-card-power {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(101, 64, 15, 0.28) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-anime-card-rarity {
+  color: #ffffff !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-anime-card-back {
+  background-image: linear-gradient(135deg, #ffffff, #edf3f8 60%, #f4f0e9) !important;
+  border-color: rgba(8, 115, 145, 0.34) !important;
+  box-shadow: 0 12px 32px rgba(51, 65, 85, 0.14) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-anime-card-back-title {
+  background-image: linear-gradient(90deg, #07566b, #56336f, #65400f) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-character-art-fallback {
+  color: #172033 !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.7);
+}
+
+:root[data-theme='light'] .app-theme-shell .app-update-modal {
+  background-image: linear-gradient(155deg, #ffffff, #f1f5f9 68%, #e8eef5) !important;
+  border-color: rgba(71, 85, 105, 0.2) !important;
+  box-shadow: 0 24px 70px rgba(30, 41, 59, 0.2) !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-update-action,
+:root[data-theme='light'] .app-theme-shell button[class*="bg-gradient-"][class*="text-white"] {
+  background-image: linear-gradient(110deg, #56336f, #1e4d72, #07566b) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='light'] .app-theme-shell button[class*="bg-purple-600"] {
+  color: #ffffff !important;
+}
+
+:root[data-theme='light'] .app-theme-shell .app-result-outcome-icon .text-white {
+  color: #ffffff !important;
+}
+
+:root[data-theme='light'] .app-theme-shell button:disabled {
+  opacity: 0.72;
 }

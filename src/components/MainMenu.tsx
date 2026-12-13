@@ -100,24 +100,24 @@ export const MainMenu: React.FC<Props> = ({
       <motion.div
         initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#22202a] via-[#141821] to-[#201b1a] border border-purple-400/35 p-5 shadow-[0_0_32px_rgba(213,176,92,0.14)]"
+        className="app-menu-hero relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#22202a] via-[#141821] to-[#201b1a] border border-purple-400/35 p-5 shadow-[0_0_32px_rgba(213,176,92,0.14)]"
       >
         <div className="flex items-center justify-between">
           <div>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-bold text-cyan-200">
+            <span className="app-menu-season inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-bold text-cyan-200">
               <Zap className="w-3 h-3" /> SEASON 1
             </span>
-            <h2 className="mt-2 font-display text-2xl font-black text-white leading-tight">
+            <h2 className="app-menu-title mt-2 font-display text-2xl font-black text-white leading-tight">
               ANIME CLASH
             </h2>
-            <p className="text-xs text-purple-200 font-bold">
+            <p className="app-menu-subtitle text-sm text-purple-200 font-bold leading-relaxed">
               {lang === 'ar'
                 ? 'المكشوفة أم المخفية؟ قرارك في 20 ثانية!'
                 : 'Visible or Hidden? Decide in 20 seconds!'}
             </p>
           </div>
-          <div className="w-16 h-20 rounded-xl bg-purple-950/80 border-2 border-purple-400/60 flex items-center justify-center shadow-lg rotate-6">
-            <HelpCircle className="w-8 h-8 text-cyan-300" />
+          <div className="app-menu-mystery-card w-16 h-20 rounded-xl bg-purple-950/80 border-2 border-purple-400/60 flex items-center justify-center shadow-lg rotate-6">
+            <HelpCircle className="app-menu-mystery-icon w-9 h-9 text-cyan-300" />
           </div>
         </div>
 

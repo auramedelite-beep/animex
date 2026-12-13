@@ -4,7 +4,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { STARTER_CARD_IDS } from '../data/characters';
 import { MatchRecord, PlayerProfile } from '../types/game';
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
+export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
   ?.replace(/\/rest\/v1\/?$/i, '')
   .replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -151,7 +151,14 @@ export async function signInWithGoogle(): Promise<{ error?: string }> {
       }
 
       const nonce = crypto.randomUUID();
-      const googleResult = await GoogleSignIn.signIn({ nonce });
+      const nonceDigest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(nonce)
+      );
+      const hashedNonce = Array.from(new Uint8Array(nonceDigest))
+        .map((byte) => byte.toString(16).padStart(2, '0'))
+        .join('');
+      const googleResult = await GoogleSignIn.signIn({ nonce: hashedNonce });
       const { error } = await supabase.auth.signInWithIdToken({
         provider: 'google',
         token: googleResult.idToken,

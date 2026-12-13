@@ -128,10 +128,12 @@ export const ModeSelectScreen: React.FC<Props> = ({
             </div>
             <div className="text-start">
               <p className="text-sm font-black text-white">
-                {lang === 'ar' ? 'المعركة التصنيفية (Ranked)' : 'Ranked Match'}
+                {lang === 'ar' ? 'تصنيف ضد الذكاء الاصطناعي' : 'Ranked vs AI'}
               </p>
               <p className="text-xs text-slate-300">
-                {lang === 'ar' ? 'اربح نقاط RP وارتقِ في لوحة المتصدرين' : 'Earn RP & climb the Leaderboard'}
+                {lang === 'ar'
+                  ? 'اربح RP؛ مباريات الموسم تحتسب في Friend vs Friend فقط'
+                  : 'Earn RP; seasonal ranking counts Friend vs Friend matches only'}
               </p>
             </div>
           </div>

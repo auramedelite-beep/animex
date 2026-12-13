@@ -9,64 +9,64 @@ import {
 export const ROUND_MODIFIERS: Record<RoundModifierId, RoundModifier> = {
   standard: {
     id: 'standard',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#3b82f6',
   },
   speed_surge: {
     id: 'speed_surge',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#22d3ee',
   },
   mind_games: {
     id: 'mind_games',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#a855f7',
   },
   energy_storm: {
     id: 'energy_storm',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#f59e0b',
   },
   iron_clash: {
     id: 'iron_clash',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#10b981',
   },
   shadow_veil: {
     id: 'shadow_veil',
-    name: 'Total Power Clash',
-    nameAr: 'مواجهة القوة الإجمالية',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Power Rating Clash',
+    nameAr: 'مواجهة تقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#ec4899',
   },
   final_overdrive: {
     id: 'final_overdrive',
-    name: 'Final Clash',
-    nameAr: 'الجولة الحاسمة',
-    description: 'Pure comparison of total character power.',
-    descriptionAr: 'مقارنة مباشرة للقوة الإجمالية للشخصية.',
+    name: 'Final Power Rating Clash',
+    nameAr: 'المواجهة الحاسمة لتقييم القوة',
+    description: 'Direct comparison of unified character ratings.',
+    descriptionAr: 'مقارنة مباشرة لتقييم القوة الموحد للشخصية.',
     color: '#ef4444',
   },
 };
 
-export function getTotalPower(card: AnimeCard): number {
-  return card.power + card.speed + card.intelligence + card.durability + card.energy;
+export function getPowerRating(card: AnimeCard): number {
+  return card.power;
 }
 
 export function pickRoundModifier(roundNumber: number, _seed: string): RoundModifier {
@@ -74,26 +74,7 @@ export function pickRoundModifier(roundNumber: number, _seed: string): RoundModi
 }
 
 function computeSideBreakdown(card: AnimeCard): CombatBreakdown {
-  const totalScore = getTotalPower(card);
-  return {
-    basePower: card.power,
-    speedBonus: card.speed,
-    intelligenceBonus: card.intelligence,
-    durabilityBonus: card.durability,
-    energyBonus: card.energy,
-    elementBonus: 0,
-    hiddenBonus: 0,
-    abilityBonus: 0,
-    abilityActivated: false,
-    abilityNote: `Total Power: ${totalScore}`,
-    abilityNoteAr: `القوة الإجمالية: ${totalScore}`,
-    modifierBonus: 0,
-    isCritical: false,
-    criticalBonus: 0,
-    isSpecialAttack: false,
-    specialAttackBonus: 0,
-    totalScore,
-  };
+  return { powerRating: getPowerRating(card) };
 }
 
 export function resolveCombatRound(params: {
@@ -121,9 +102,9 @@ export function resolveCombatRound(params: {
   const opponentBreakdown = computeSideBreakdown(opponentCard);
 
   let winner: 'player' | 'opponent' | 'draw' = 'draw';
-  if (playerBreakdown.totalScore > opponentBreakdown.totalScore) {
+  if (playerBreakdown.powerRating > opponentBreakdown.powerRating) {
     winner = 'player';
-  } else if (opponentBreakdown.totalScore > playerBreakdown.totalScore) {
+  } else if (opponentBreakdown.powerRating > playerBreakdown.powerRating) {
     winner = 'opponent';
   }
 

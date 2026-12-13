@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, History, Trash2, Trophy } from 'lucide-react';
 import { fetchLeaderboard, LeaderboardEntry } from '../lib/supabase';
-import { GameSettings, MatchRecord, PlayerProfile } from '../types/game';
+import { getFriendSeasonState } from '../lib/multiplayer';
+import { FriendSeasonState, GameSettings, MatchRecord, PlayerProfile } from '../types/game';
 
 interface Props {
   profile: PlayerProfile;
@@ -19,12 +20,43 @@ export const HistoryLeaderboardScreen: React.FC<Props> = ({
   const lang = settings.lang;
   const [tab, setTab] = useState<'leaderboard' | 'history'>('leaderboard');
   const [leaders, setLeaders] = useState<LeaderboardEntry[]>([]);
+  const [season, setSeason] = useState<FriendSeasonState | null>(null);
+  const [seasonError, setSeasonError] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchLeaderboard().then(setLeaders);
   }, []);
+
+  useEffect(() => {
+    if (profile.isGuest) return;
+    let cancelled = false;
+    void getFriendSeasonState()
+      .then((state) => {
+        if (!cancelled) setSeason(state);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setSeasonError(error instanceof Error ? error.message : String(error));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile.isGuest]);
+
+  const tierLabel = (tier: FriendSeasonState['tier']) => {
+    if (lang === 'en') return tier[0].toUpperCase() + tier.slice(1);
+    return {
+      bronze: 'برونزي',
+      silver: 'فضي',
+      gold: 'ذهبي',
+      platinum: 'بلاتيني',
+      diamond: 'ماسي',
+      master: 'ماستر',
+    }[tier];
+  };
 
   const handleClearHistory = async () => {
     setClearing(true);
@@ -73,6 +105,80 @@ export const HistoryLeaderboardScreen: React.FC<Props> = ({
 
         {tab === 'leaderboard' ? (
           <div className="space-y-2">
+            {profile.isGuest ? (
+              <div className="rounded-2xl bg-[#11151d] border border-white/10 p-4 text-center text-xs text-slate-300">
+                {lang === 'ar' ? 'سجّل الدخول بحسابك للمشاركة في الموسم التصنيفي.' : 'Sign in to join the seasonal ranking.'}
+              </div>
+            ) : seasonError ? (
+              <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                {lang === 'ar' ? 'تعذر تحميل بيانات الموسم: ' : 'Could not load season data: '}
+                {seasonError}
+              </p>
+            ) : season ? (
+              <section className="rounded-2xl bg-gradient-to-br from-amber-500/15 to-purple-500/10 border border-amber-400/25 p-3 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-black text-amber-200">
+                      {lang === 'ar' ? `الموسم ${season.seasonNumber}` : `Season ${season.seasonNumber}`}
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      {lang === 'ar'
+                        ? `ينتهي خلال ${Math.max(0, Math.ceil((Date.parse(season.endsAt) - Date.parse(season.serverNow)) / 86400000))} يوم`
+                        : `Ends in ${Math.max(0, Math.ceil((Date.parse(season.endsAt) - Date.parse(season.serverNow)) / 86400000))} days`}
+                    </p>
+                  </div>
+                  <span className="rounded-lg bg-amber-400/15 px-2.5 py-1 text-[10px] font-black text-amber-200">
+                    {tierLabel(season.tier)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-black/20 p-2">
+                    <p className="text-[9px] text-slate-400">{lang === 'ar' ? 'النقاط' : 'Rating'}</p>
+                    <p className="font-display text-sm font-black text-white">{season.rating} RP</p>
+                  </div>
+                  <div className="rounded-xl bg-black/20 p-2">
+                    <p className="text-[9px] text-slate-400">{lang === 'ar' ? 'الترتيب' : 'Rank'}</p>
+                    <p className="font-display text-sm font-black text-white">
+                      {season.rank === null ? '—' : `#${season.rank}`}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-black/20 p-2">
+                    <p className="text-[9px] text-slate-400">{lang === 'ar' ? 'السجل' : 'Record'}</p>
+                    <p className="font-display text-sm font-black text-white">
+                      {season.wins}-{season.losses}-{season.draws}
+                    </p>
+                  </div>
+                </div>
+                {season.gamesPlayed === 0 && (
+                  <p className="text-center text-[10px] text-slate-300">
+                    {lang === 'ar' ? 'العب مباراة صديق عبر الإنترنت لبدء ترتيبك.' : 'Play a Friend vs Friend match to enter the leaderboard.'}
+                  </p>
+                )}
+                {season.latestReward && (
+                  <p className="text-center text-[10px] font-bold text-emerald-200">
+                    {lang === 'ar'
+                      ? `مكافأة الموسم ${season.latestReward.seasonNumber}: ${season.latestReward.coinsAwarded} عملة ولقب ${tierLabel(season.latestReward.tier)}`
+                      : `Season ${season.latestReward.seasonNumber} reward: ${season.latestReward.coinsAwarded} coins and ${season.latestReward.title} title`}
+                  </p>
+                )}
+                {season.leaderboard.length > 0 && (
+                  <div className="space-y-1 border-t border-white/10 pt-2">
+                    {season.leaderboard.slice(0, 5).map((entry) => (
+                      <div key={entry.playerId} className="flex items-center justify-between text-[10px]">
+                        <span className={entry.playerId === profile.id ? 'font-black text-cyan-200' : 'text-slate-300'}>
+                          #{entry.rank} {entry.username}
+                        </span>
+                        <span className="font-display font-bold text-amber-200">{entry.rating} RP</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <div className="rounded-2xl bg-[#11151d] border border-white/10 p-3 text-center text-xs text-slate-400">
+                {lang === 'ar' ? 'جارٍ تحميل الموسم...' : 'Loading season...'}
+              </div>
+            )}
             {leaders.map((entry, idx) => (
               <div
                 key={entry.id}

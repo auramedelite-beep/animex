@@ -11,3 +11,8 @@ android/local.properties
 android/.gradle/
 android/build/
 android/app/build/
+.update-signing-private.pem
+update-release/
+
+.vercel
+.env*

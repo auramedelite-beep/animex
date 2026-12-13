@@ -10,14 +10,22 @@ import {
 } from 'lucide-react';
 import { getCardById } from '../data/characters';
 import { drawRandomCard } from '../engine/aiEngine';
-import { getTotalPower, pickRoundModifier, resolveCombatRound, ROUND_MODIFIERS } from '../engine/combatEngine';
-import { advanceRoomToNextRound, submitRoomChoice, subscribeToRoom } from '../lib/multiplayer';
+import { pickRoundModifier, resolveCombatRound, ROUND_MODIFIERS } from '../engine/combatEngine';
+import {
+  acknowledgeFriendRound,
+  getFriendMatchState,
+  submitRoomChoice,
+  subscribeToRoom,
+} from '../lib/multiplayer';
 import {
   AnimeCard,
   AnimeUniverse,
   CombatBreakdown,
+  FriendMatchCardResult,
+  FriendRoundResult,
   GameMode,
   GameSettings,
+  MatchOutcome,
   MultiplayerRoomState,
   RoundModifier,
   RoundResolution,
@@ -39,7 +47,13 @@ interface Props {
     opponentScore: number;
     opponentName: string;
     history: RoundResolution[];
+    outcome?: MatchOutcome;
+    finishReason?: string | null;
     usedHiddenAndWon: boolean;
+    xpEarned?: number;
+    rankDelta?: number;
+    newlyUnlockedAchievements?: string[];
+    serverAuthoritative?: boolean;
   }) => void;
   onExit: () => void;
 }
@@ -50,9 +64,45 @@ const AI_MAX_ROUNDS = 10;
 const PVP_MAX_ROUNDS = 5;
 const ROUND_SECONDS = 20;
 
+function createServerBreakdown(result: FriendMatchCardResult): CombatBreakdown {
+  return { powerRating: result.power };
+}
+
+function toRoundResolution(
+  result: FriendRoundResult,
+  room: MultiplayerRoomState
+): RoundResolution {
+  const playerResult = room.role === 'host' ? result.host : result.guest;
+  const opponentResult = room.role === 'host' ? result.guest : result.host;
+  const playerCard = getCardById(playerResult.cardId);
+  const opponentCard = getCardById(opponentResult.cardId);
+  if (playerCard.id !== playerResult.cardId || opponentCard.id !== opponentResult.cardId) {
+    throw new Error('The server returned a card that is not in the local catalog.');
+  }
+  const winner =
+    result.winnerId === room.hostId
+      ? room.role === 'host' ? 'player' : 'opponent'
+      : result.winnerId === room.guestId
+      ? room.role === 'guest' ? 'player' : 'opponent'
+      : 'draw';
+
+  return {
+    roundNumber: result.roundNumber,
+    modifier: pickRoundModifier(result.roundNumber, `server-round-${result.roundNumber}`),
+    playerChoice: playerResult.choice,
+    opponentChoice: opponentResult.choice,
+    playerCard,
+    opponentCard,
+    playerBreakdown: createServerBreakdown(playerResult),
+    opponentBreakdown: createServerBreakdown(opponentResult),
+    winner,
+    seed: `server-round-${result.roundNumber}`,
+  };
+}
+
 export const BattleArena: React.FC<Props> = ({
   mode,
-  animeFilter = 'Random',
+  animeFilter = 'Attack on Titan',
   playerName,
   settings,
   onToggleSound,
@@ -66,13 +116,22 @@ export const BattleArena: React.FC<Props> = ({
   const maxRounds = isPvP ? PVP_MAX_ROUNDS : AI_MAX_ROUNDS;
 
   const [room, setRoom] = useState<MultiplayerRoomState | null>(initialRoom ?? null);
+  const [pvpStateLoaded, setPvpStateLoaded] = useState(!isPvP);
   const [round, setRound] = useState(1);
   const [playerScore, setPlayerScore] = useState(0);
   const [opponentScore, setOpponentScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
   const [phase, setPhase] = useState<BattlePhase>('selecting');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [browserOnline, setBrowserOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine
+  );
 
   const usedCardIdsRef = useRef<Set<string>>(new Set());
+  const handledResultRef = useRef<string | null>(null);
+  const handledFinishRef = useRef(false);
+  const lastRoundIdRef = useRef<string | null>(null);
+  const serverTimeOffsetRef = useRef(0);
 
   const [playerVisible, setPlayerVisible] = useState<AnimeCard>(() => {
     const c = drawRandomCard([], animeFilter);
@@ -101,6 +160,22 @@ export const BattleArena: React.FC<Props> = ({
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
 
   const lockedRef = useRef(false);
+  const onMatchEndRef = useRef(onMatchEnd);
+
+  useEffect(() => {
+    onMatchEndRef.current = onMatchEnd;
+  }, [onMatchEnd]);
+
+  useEffect(() => {
+    const handleOnline = () => setBrowserOnline(true);
+    const handleOffline = () => setBrowserOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   const opponentName = useMemo(() => {
     if (isPvP && room) {
@@ -121,34 +196,6 @@ export const BattleArena: React.FC<Props> = ({
         return 'AI Rival';
     }
   }, [isPvP, room, myRole, mode, lang]);
-
-  // Sync PvP room state
-  useEffect(() => {
-    if (!isPvP || !initialRoom) return;
-    const syncFromRoom = (r: MultiplayerRoomState) => {
-      setRoom(r);
-      const pvId = myRole === 'host' ? r.hostVisibleCardId : r.guestVisibleCardId;
-      const phId = myRole === 'host' ? r.hostHiddenCardId : r.guestHiddenCardId;
-      const ovId = myRole === 'host' ? r.guestVisibleCardId : r.hostVisibleCardId;
-      const ohId = myRole === 'host' ? r.guestHiddenCardId : r.hostHiddenCardId;
-
-      setPlayerVisible(getCardById(pvId));
-      setPlayerHidden(getCardById(phId));
-      setOppVisible(getCardById(ovId));
-      setOppHidden(getCardById(ohId));
-      setRound(r.currentRound);
-      setPlayerScore(myRole === 'host' ? r.hostScore : r.guestScore);
-      setOpponentScore(myRole === 'host' ? r.guestScore : r.hostScore);
-      setRoundSeed(r.seed);
-      setModifier(ROUND_MODIFIERS[r.modifierId] ?? ROUND_MODIFIERS.standard);
-    };
-
-    syncFromRoom(initialRoom);
-    const unsub = subscribeToRoom(initialRoom, (updated) => {
-      syncFromRoom(updated);
-    });
-    return unsub;
-  }, [isPvP, initialRoom, myRole]);
 
   // Setup next AI round without repeating any previously seen character
   const setupAIRound = useCallback((nextRoundNum: number) => {
@@ -222,9 +269,6 @@ export const BattleArena: React.FC<Props> = ({
           pCard.rarity === 'Mythic' ||
           pCard.rarity === 'Secret';
         soundEngine.playRevealImpact(isBig);
-        if (res.playerBreakdown.isCritical || res.opponentBreakdown.isCritical) {
-          setTimeout(() => soundEngine.playCrit(), 180);
-        }
         setPhase('stats');
       }, 1050);
 
@@ -257,15 +301,107 @@ export const BattleArena: React.FC<Props> = ({
     ]
   );
 
-  // PvP: detect when both choices are submitted
+  const runPvpRevealSequence = useCallback(
+    (result: RoundResolution) => {
+      setResolution(result);
+      setPhase('pause');
+      window.setTimeout(() => {
+        soundEngine.playFlip();
+        triggerHaptic('reveal', settings.hapticsEnabled);
+        setPhase('flip');
+      }, 380);
+      window.setTimeout(() => {
+        const isBig =
+          result.playerCard.rarity === 'Legendary' ||
+          result.playerCard.rarity === 'Mythic' ||
+          result.playerCard.rarity === 'Secret';
+        soundEngine.playRevealImpact(isBig);
+        setPhase('stats');
+      }, 1050);
+      window.setTimeout(() => {
+        setPhase('clash');
+        setHistory((previous) =>
+          previous.some((item) => item.roundNumber === result.roundNumber)
+            ? previous
+            : [...previous, result]
+        );
+      }, 1750);
+    },
+    [settings.hapticsEnabled]
+  );
+
+  // PvP state and results are read from the server; clients only animate its saved result.
   useEffect(() => {
-    if (!isPvP || !room) return;
-    if (phase === 'waiting_pvp' && room.hostChoice && room.guestChoice) {
-      const pChoice = myRole === 'host' ? room.hostChoice : room.guestChoice;
-      const oChoice = myRole === 'host' ? room.guestChoice : room.hostChoice;
-      runRevealSequence(pChoice, oChoice);
-    }
-  }, [isPvP, room, phase, myRole, runRevealSequence]);
+    if (!isPvP || !initialRoom) return;
+
+    const syncFromServer = (updated: MultiplayerRoomState) => {
+      setRoom(updated);
+      setPvpStateLoaded(true);
+      setSyncError(null);
+      serverTimeOffsetRef.current = Date.parse(updated.serverNow) - Date.now();
+      setRound(updated.currentRound || 1);
+      setPlayerScore(updated.role === 'host' ? updated.hostScore : updated.guestScore);
+      setOpponentScore(updated.role === 'host' ? updated.guestScore : updated.hostScore);
+      setPlayerChoice(updated.ownChoice);
+      setHistory(updated.history.map((item) => toRoundResolution(item, updated)));
+
+      if (updated.ownCards) {
+        setPlayerVisible(getCardById(updated.ownCards.visibleCardId));
+        setPlayerHidden(getCardById(updated.ownCards.hiddenCardId));
+      }
+
+      if (updated.roundId && updated.roundId !== lastRoundIdRef.current) {
+        lastRoundIdRef.current = updated.roundId;
+        handledResultRef.current = null;
+        setResolution(null);
+        setShowBreakdownModal(false);
+        lockedRef.current = Boolean(updated.ownChoice);
+      }
+
+      if (updated.roundResult && updated.roundId && handledResultRef.current !== updated.roundId) {
+        handledResultRef.current = updated.roundId;
+        const resolutionFromServer = toRoundResolution(updated.roundResult, updated);
+        setRoundSeed(resolutionFromServer.seed);
+        setModifier(resolutionFromServer.modifier);
+        runPvpRevealSequence(resolutionFromServer);
+      } else if (updated.status === 'round_active') {
+        setPhase(updated.ownChoice ? 'waiting_pvp' : 'selecting');
+      } else if (updated.status === 'starting') {
+        setPhase('waiting_pvp');
+      }
+
+      if (updated.status === 'finished' && !handledFinishRef.current) {
+        handledFinishRef.current = true;
+        const finalHistory = updated.history.map((item) => toRoundResolution(item, updated));
+        const playerScore = updated.role === 'host' ? updated.hostScore : updated.guestScore;
+        const opponentScore = updated.role === 'host' ? updated.guestScore : updated.hostScore;
+        const playerId = updated.role === 'host' ? updated.hostId : updated.guestId;
+        onMatchEndRef.current({
+          playerScore,
+          opponentScore,
+          opponentName: updated.role === 'host' ? updated.guestName || 'Friend' : updated.hostName,
+          history: finalHistory,
+          outcome: !updated.winnerId ? 'draw' : updated.winnerId === playerId ? 'win' : 'loss',
+          finishReason: updated.finishReason,
+          usedHiddenAndWon: playerScore > opponentScore && finalHistory.some(
+            (item) => item.playerChoice === 'hidden' && item.winner === 'player'
+          ),
+          xpEarned: updated.reward?.xpEarned ?? 0,
+          rankDelta: updated.reward?.rankDelta ?? 0,
+          newlyUnlockedAchievements: updated.reward?.achievements ?? [],
+          serverAuthoritative: true,
+        });
+      }
+    };
+
+    syncFromServer(initialRoom);
+    const unsubscribe = subscribeToRoom(
+      initialRoom,
+      syncFromServer,
+      (error) => setSyncError(error.message)
+    );
+    return unsubscribe;
+  }, [isPvP, initialRoom, myRole, runPvpRevealSequence]);
 
   // Handle Player Card Selection
   const handleSelect = useCallback(
@@ -284,7 +420,22 @@ export const BattleArena: React.FC<Props> = ({
 
       if (isPvP && room) {
         setPhase('waiting_pvp');
-        await submitRoomChoice(room, myRole, choice);
+        try {
+          await submitRoomChoice(room, choice);
+        } catch (error) {
+          setSyncError(error instanceof Error ? error.message : String(error));
+          try {
+            const latest = await getFriendMatchState(room.id);
+            if (latest.roundId === room.roundId) {
+              setRoom(latest);
+              setPlayerChoice(latest.ownChoice);
+              lockedRef.current = Boolean(latest.ownChoice);
+              setPhase(latest.ownChoice ? 'waiting_pvp' : 'selecting');
+            }
+          } catch (refreshError) {
+            setSyncError(refreshError instanceof Error ? refreshError.message : String(refreshError));
+          }
+        }
         return;
       }
 
@@ -307,9 +458,9 @@ export const BattleArena: React.FC<Props> = ({
     ]
   );
 
-  // 10-Second Countdown Timer
+  // AI uses its original local timer; PvP renders the server deadline only.
   useEffect(() => {
-    if (phase !== 'selecting') return;
+    if (isPvP || phase !== 'selecting') return;
     if (timeLeft <= 0) {
       // Deterministic timeout rule: auto-select visible card
       handleSelect('visible', true);
@@ -327,11 +478,34 @@ export const BattleArena: React.FC<Props> = ({
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [phase, timeLeft, handleSelect, settings.hapticsEnabled]);
+  }, [isPvP, phase, timeLeft, handleSelect, settings.hapticsEnabled]);
+
+  useEffect(() => {
+    if (!isPvP || room?.status !== 'round_active' || !room.roundDeadline) return;
+    const updateCountdown = () => {
+      const deadline = Date.parse(room.roundDeadline!);
+      const serverNow = Date.now() + serverTimeOffsetRef.current;
+      const remaining = Math.max(0, Math.ceil((deadline - serverNow) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0 && !room.ownChoice) setPhase('waiting_pvp');
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 250);
+    return () => window.clearInterval(timer);
+  }, [isPvP, room?.status, room?.roundDeadline, room?.ownChoice]);
 
   // Advance to next round or finish match
   const handleNextRound = async () => {
     soundEngine.playTap();
+    if (isPvP && room) {
+      try {
+        await acknowledgeFriendRound(room);
+      } catch (error) {
+        setSyncError(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+
     const isFinal = round >= maxRounds;
 
     if (isFinal) {
@@ -347,21 +521,7 @@ export const BattleArena: React.FC<Props> = ({
       return;
     }
 
-    if (isPvP && room) {
-      if (myRole === 'host') {
-        const hostSc = playerScore;
-        const guestSc = opponentScore;
-        await advanceRoomToNextRound(room, round + 1, hostSc, guestSc, false);
-      }
-      setTimeLeft(ROUND_SECONDS);
-      setPlayerChoice(null);
-      setResolution(null);
-      setShowBreakdownModal(false);
-      lockedRef.current = false;
-      setPhase('selecting');
-    } else {
-      setupAIRound(round + 1);
-    }
+    setupAIRound(round + 1);
   };
 
   const progressPct = (timeLeft / ROUND_SECONDS) * 100;
@@ -394,7 +554,9 @@ export const BattleArena: React.FC<Props> = ({
 
             <div className="flex flex-col items-center px-1">
               <span className="text-[9px] font-bold uppercase tracking-widest text-purple-300">
-                {lang === 'ar' ? `جولة ${round}/${maxRounds}` : `R${round}/${maxRounds}`}
+                {isPvP
+                  ? lang === 'ar' ? `الجولة ${round}` : `ROUND ${round}`
+                  : lang === 'ar' ? `جولة ${round}/${maxRounds}` : `R${round}/${maxRounds}`}
               </span>
               <Swords className="w-4 h-4 text-rose-400 my-0.5" />
             </div>
@@ -423,30 +585,58 @@ export const BattleArena: React.FC<Props> = ({
 
       {/* === CENTER STAGE === */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto py-2 flex flex-col justify-center">
+        {isPvP && room && (
+          <div
+            role="status"
+            className={`mb-2 p-2 rounded-xl border text-[10px] text-center font-bold ${
+              !browserOnline || !room.meConnected
+                ? 'bg-rose-500/10 border-rose-400/30 text-rose-200'
+                : syncError || !room.opponentConnected
+                ? 'bg-amber-500/10 border-amber-400/30 text-amber-200'
+                : 'bg-emerald-500/10 border-emerald-400/30 text-emerald-200'
+            }`}
+          >
+            {!browserOnline || !room.meConnected
+              ? lang === 'ar' ? 'جاري إعادة الاتصال بالخادم — المباراة محفوظة.' : 'Reconnecting to server — match state is saved.'
+              : !room.opponentConnected
+              ? lang === 'ar' ? 'انقطع اتصال الخصم؛ لديه 30 ثانية للعودة.' : 'Opponent disconnected; they have 30 seconds to reconnect.'
+              : syncError
+              ? lang === 'ar' ? 'جارٍ إعادة مزامنة المباراة مع الخادم.' : 'Resynchronizing match state with the server.'
+              : lang === 'ar' ? 'اتصال المباراة متزامن.' : 'Match connection is synchronized.'}
+          </div>
+        )}
+        {syncError && (
+          <div className="mb-2 p-2 rounded-xl bg-amber-500/10 border border-amber-400/30 text-[10px] text-amber-200 text-center">
+            {syncError}
+          </div>
+        )}
+        {isPvP && room?.status === 'starting' && (
+          <div className="py-10 text-center space-y-3">
+            <Timer className="w-8 h-8 text-cyan-300 animate-pulse mx-auto" />
+            <p className="text-sm font-bold text-white">
+              {lang === 'ar' ? 'جارٍ مزامنة المباراة مع الخادم...' : 'Synchronizing the match with the server...'}
+            </p>
+          </div>
+        )}
+
         {/* SELECTION PHASE */}
-        {(phase === 'selecting' || phase === 'waiting_pvp') && (
+        {(phase === 'selecting' || phase === 'waiting_pvp') &&
+          (!isPvP || Boolean(pvpStateLoaded && room?.ownCards && room.status === 'round_active')) && (
           <div className="space-y-2.5">
             {/* Opponent Intel Bar */}
             {isPvP ? (
-              <div className="flex items-center justify-between px-2.5 py-2 rounded-xl bg-[#11151d]/90 border border-rose-500/30">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <img
-                    src={oppVisible.imageUrl}
-                    alt={oppVisible.name}
-                    className="w-10 h-10 rounded-lg object-cover object-top border border-rose-400/50 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-[10px] text-rose-300 font-bold">
-                      {lang === 'ar' ? 'بطاقة الخصم الظاهرة' : "Opponent's Visible Card"}
-                    </p>
-                    <p className="text-xs font-extrabold text-white truncate">
-                      {oppVisible.name}{' '}
-                      <span className="text-amber-300 font-display">({getTotalPower(oppVisible)})</span>
-                    </p>
-                  </div>
-                </div>
+              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#11151d]/90 border border-rose-500/30">
+                <p className="text-[11px] text-rose-200 font-bold">
+                  {!room?.opponentConnected
+                    ? lang === 'ar' ? 'إعادة اتصال الخصم...' : 'Reconnecting to opponent...'
+                    : room.opponentHasSelected
+                    ? lang === 'ar' ? 'اختار الخصم — لم يُكشف اختياره بعد' : 'Opponent selected — choice is still hidden'
+                    : lang === 'ar' ? 'بانتظار اختيار الخصم...' : 'Waiting for opponent to choose...'}
+                </p>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/5 text-slate-300 shrink-0">
-                  {oppVisible.element}
+                  {room?.opponentConnected
+                    ? lang === 'ar' ? 'متصل' : 'ONLINE'
+                    : lang === 'ar' ? 'غير متصل' : 'OFFLINE'}
                 </span>
               </div>
             ) : (
@@ -503,8 +693,12 @@ export const BattleArena: React.FC<Props> = ({
               <p className="mt-1 text-[11px] font-bold text-slate-300 text-center">
                 {phase === 'waiting_pvp'
                   ? lang === 'ar'
-                    ? 'تم تثبيت اختيارك! بانتظار الخصم...'
-                    : 'Locked in! Waiting for opponent...'
+                    ? room?.ownChoice
+                      ? 'تم تثبيت اختيارك! بانتظار الخصم...'
+                      : 'انتهى الوقت — الخادم يحسم الجولة...'
+                    : room?.ownChoice
+                    ? 'Locked in! Waiting for opponent...'
+                    : 'Time is up — the server is resolving the round...'
                   : lang === 'ar'
                   ? 'اختر بطاقتك قبل انتهاء الوقت!'
                   : 'Choose your card before time runs out!'}
@@ -608,7 +802,6 @@ export const BattleArena: React.FC<Props> = ({
                     card={resolution.playerCard}
                     faceDown={phase === 'pause' && resolution.playerChoice === 'hidden'}
                     revealBurst={phase === 'flip' && resolution.playerChoice === 'hidden'}
-                    showStatsProgressive={phase === 'stats' || phase === 'clash'}
                     compact
                     disabled
                     lang={lang}
@@ -627,7 +820,6 @@ export const BattleArena: React.FC<Props> = ({
                     card={resolution.opponentCard}
                     faceDown={phase === 'pause' && resolution.opponentChoice === 'hidden'}
                     revealBurst={phase === 'flip' && resolution.opponentChoice === 'hidden'}
-                    showStatsProgressive={phase === 'stats' || phase === 'clash'}
                     compact
                     disabled
                     lang={lang}
@@ -636,7 +828,7 @@ export const BattleArena: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Clash Score Comparison (Total Power) */}
+              {/* Clash Score Comparison */}
               {phase === 'clash' && (
                 <motion.div
                   initial={{ y: 16, opacity: 0 }}
@@ -646,10 +838,10 @@ export const BattleArena: React.FC<Props> = ({
                   <div className="flex items-center justify-between">
                     <div className="text-center flex-1">
                       <p className="text-[10px] text-slate-400">
-                        {lang === 'ar' ? 'القوة الإجمالية' : 'Total Power'}
+                        {lang === 'ar' ? 'تقييم القوة' : 'Power Rating'}
                       </p>
                       <p className="font-display text-2xl font-black text-cyan-300">
-                        {resolution.playerBreakdown.totalScore}
+                        {resolution.playerBreakdown.powerRating}
                       </p>
                     </div>
 
@@ -657,10 +849,10 @@ export const BattleArena: React.FC<Props> = ({
 
                     <div className="text-center flex-1">
                       <p className="text-[10px] text-slate-400">
-                        {lang === 'ar' ? 'القوة الإجمالية' : 'Total Power'}
+                        {lang === 'ar' ? 'تقييم القوة' : 'Power Rating'}
                       </p>
                       <p className="font-display text-2xl font-black text-rose-300">
-                        {resolution.opponentBreakdown.totalScore}
+                        {resolution.opponentBreakdown.powerRating}
                       </p>
                     </div>
                   </div>
@@ -677,9 +869,14 @@ export const BattleArena: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={handleNextRound}
-                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 font-extrabold text-sm text-white shadow-lg shadow-purple-500/30 active:scale-95"
+                      disabled={isPvP && Boolean(room?.meAcknowledged)}
+                      className="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-500 font-extrabold text-sm text-white shadow-lg shadow-purple-500/30 active:scale-95 disabled:opacity-50"
                     >
-                      {round >= maxRounds
+                      {isPvP
+                        ? room?.meAcknowledged
+                          ? lang === 'ar' ? 'بانتظار الخصم...' : 'Waiting for opponent...'
+                          : lang === 'ar' ? 'متابعة' : 'Continue'
+                        : round >= maxRounds
                         ? lang === 'ar'
                           ? 'عرض النتيجة النهائية'
                           : 'View Final Results'
@@ -714,7 +911,7 @@ export const BattleArena: React.FC<Props> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-black text-white flex items-center gap-1.5">
                   <Zap className="w-4 h-4 text-amber-400" />
-                  {lang === 'ar' ? 'تفاصيل حساب القوة العادل' : 'Verified Combat Breakdown'}
+                  {lang === 'ar' ? 'تفاصيل تقييم القوة' : 'Power Rating Details'}
                 </h3>
                 <button
                   type="button"
@@ -747,32 +944,17 @@ const BreakdownTable: React.FC<{
   p2Name: string;
   lang: 'ar' | 'en';
 }> = ({ p1, p2, p1Name, p2Name, lang }) => {
-  const rows = [
-    { label: lang === 'ar' ? 'القوة (Power)' : 'Power', a: p1.basePower, b: p2.basePower },
-    { label: lang === 'ar' ? 'السرعة (Speed)' : 'Speed', a: p1.speedBonus, b: p2.speedBonus },
-    { label: lang === 'ar' ? 'الذكاء (Intelligence)' : 'Intelligence', a: p1.intelligenceBonus, b: p2.intelligenceBonus },
-    { label: lang === 'ar' ? 'التحمل (Durability)' : 'Durability', a: p1.durabilityBonus, b: p2.durabilityBonus },
-    { label: lang === 'ar' ? 'الطاقة (Energy)' : 'Energy', a: p1.energyBonus, b: p2.energyBonus },
-  ];
-
   return (
     <div className="space-y-1.5 text-xs">
       <div className="grid grid-cols-3 text-[11px] font-bold text-slate-400 pb-1 border-b border-white/10">
-        <span>{lang === 'ar' ? 'العامل' : 'Factor'}</span>
+        <span>{lang === 'ar' ? 'تقييم القوة' : 'Power Rating'}</span>
         <span className="text-center text-cyan-300 truncate">{p1Name}</span>
         <span className="text-center text-rose-300 truncate">{p2Name}</span>
       </div>
-      {rows.map((r) => (
-        <div key={r.label} className="grid grid-cols-3 py-0.5">
-          <span className="text-slate-300">{r.label}</span>
-          <span className="text-center font-display font-bold text-white">+{r.a}</span>
-          <span className="text-center font-display font-bold text-white">+{r.b}</span>
-        </div>
-      ))}
-      <div className="grid grid-cols-3 pt-2 border-t border-white/15 font-black text-sm">
-        <span className="text-amber-300">{lang === 'ar' ? 'المجموع' : 'TOTAL'}</span>
-        <span className="text-center font-display text-cyan-300">{p1.totalScore}</span>
-        <span className="text-center font-display text-rose-300">{p2.totalScore}</span>
+      <div className="grid grid-cols-3 py-1 font-black text-lg">
+        <span className="text-amber-300">/200</span>
+        <span className="text-center font-display text-cyan-300">{p1.powerRating}</span>
+        <span className="text-center font-display text-rose-300">{p2.powerRating}</span>
       </div>
     </div>
   );

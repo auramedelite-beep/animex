@@ -1,8 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Zap, Shield, Brain, Gauge, Flame, HelpCircle } from 'lucide-react';
+import { Flame, HelpCircle } from 'lucide-react';
 import { RARITY_CONFIG } from '../data/characters';
-import { getTotalPower } from '../engine/combatEngine';
 import { AnimeCard } from '../types/game';
 import { CharacterArt } from './CharacterArt';
 
@@ -13,7 +12,6 @@ interface Props {
   disabled?: boolean;
   compact?: boolean;
   revealBurst?: boolean;
-  showStatsProgressive?: boolean;
   lang?: 'ar' | 'en';
   onClick?: () => void;
   className?: string;
@@ -25,13 +23,12 @@ export const AnimeCardView: React.FC<Props> = ({
   selected = false,
   disabled = false,
   revealBurst = false,
-  showStatsProgressive = false,
   lang = 'ar',
   onClick,
   className = '',
 }) => {
   const rarity = card ? RARITY_CONFIG[card.rarity] : RARITY_CONFIG.Epic;
-  const totalPower = card ? getTotalPower(card) : 0;
+  const powerRating = card?.power ?? 0;
 
   return (
     <motion.button
@@ -70,7 +67,7 @@ export const AnimeCardView: React.FC<Props> = ({
       >
         {/* === FRONT FACE (Revealed Character) === */}
         <div
-          className={`backface-hidden absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-[#11151d] border-2 ${
+          className={`app-anime-card-front backface-hidden absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-[#11151d] border-2 ${
             rarity.border
           } ${rarity.glow} flex flex-col`}
         >
@@ -79,18 +76,18 @@ export const AnimeCardView: React.FC<Props> = ({
               {/* Character Portrait Area */}
               <div className="relative flex-1 min-h-0 overflow-hidden">
                 <CharacterArt card={card} />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#11151d] via-[#11151d]/25 to-black/50" />
+                <div className="app-anime-card-art-overlay absolute inset-0 bg-gradient-to-t from-[#11151d] via-[#11151d]/25 to-black/50" />
 
                 {/* Top Rarity Badge */}
                 <div className="absolute top-1.5 inset-x-1.5 flex items-center justify-between gap-1">
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide uppercase ${rarity.badgeBg} text-white shadow truncate`}
+                    className={`app-anime-card-rarity px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide uppercase ${rarity.badgeBg} text-white shadow truncate`}
                   >
                     {card.rarity}
                   </span>
                 </div>
 
-                {/* Bottom Name + Total Power Row */}
+                {/* Bottom Name + Unified Rating */}
                 <div className="absolute bottom-1.5 inset-x-1.5 flex items-end justify-between gap-1.5">
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-extrabold text-white leading-tight truncate drop-shadow">
@@ -100,53 +97,13 @@ export const AnimeCardView: React.FC<Props> = ({
                       {card.anime}
                     </p>
                   </div>
-                  <div className="shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-black/80 border border-amber-400/40">
+                  <div className="app-anime-card-power shrink-0 flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-black/80 border border-amber-400/40">
                     <Flame className="w-3 h-3 text-amber-400" />
                     <span className="font-display text-xs font-black text-amber-300">
-                      {totalPower}
+                      {powerRating}
                     </span>
+                    <span className="font-display text-[8px] font-bold text-amber-200/80">/200</span>
                   </div>
-                </div>
-              </div>
-
-              {/* Core Stats Grid (5 Stats) */}
-              <div className="shrink-0 px-1.5 py-1.5 bg-[#161a21] border-t border-white/5">
-                <div className="grid grid-cols-5 gap-1 text-center">
-                  <StatMini
-                    icon={<Flame className="w-2.5 h-2.5 text-rose-400" />}
-                    label="PWR"
-                    value={card.power}
-                    animate={showStatsProgressive}
-                    delay={0.05}
-                  />
-                  <StatMini
-                    icon={<Gauge className="w-2.5 h-2.5 text-cyan-400" />}
-                    label="SPD"
-                    value={card.speed}
-                    animate={showStatsProgressive}
-                    delay={0.12}
-                  />
-                  <StatMini
-                    icon={<Brain className="w-2.5 h-2.5 text-purple-400" />}
-                    label="INT"
-                    value={card.intelligence}
-                    animate={showStatsProgressive}
-                    delay={0.19}
-                  />
-                  <StatMini
-                    icon={<Shield className="w-2.5 h-2.5 text-emerald-400" />}
-                    label="DEF"
-                    value={card.durability}
-                    animate={showStatsProgressive}
-                    delay={0.26}
-                  />
-                  <StatMini
-                    icon={<Zap className="w-2.5 h-2.5 text-amber-400" />}
-                    label="ENG"
-                    value={card.energy}
-                    animate={showStatsProgressive}
-                    delay={0.33}
-                  />
                 </div>
               </div>
             </>
@@ -154,7 +111,7 @@ export const AnimeCardView: React.FC<Props> = ({
         </div>
 
         {/* === BACK FACE (Mysterious Hidden Card) === */}
-        <div className="backface-hidden rotate-y-180 absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#201d27] via-[#11151d] to-[#211d19] border-2 border-cyan-400/75 shadow-[0_0_26px_rgba(213,176,92,0.24)] flex flex-col items-center justify-center p-3">
+        <div className="app-anime-card-back backface-hidden rotate-y-180 absolute inset-0 w-full h-full rounded-2xl overflow-hidden bg-gradient-to-br from-[#201d27] via-[#11151d] to-[#211d19] border-2 border-cyan-400/75 shadow-[0_0_26px_rgba(213,176,92,0.24)] flex flex-col items-center justify-center p-3">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <div className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/15 to-transparent animate-shimmer" />
           </div>
@@ -163,7 +120,7 @@ export const AnimeCardView: React.FC<Props> = ({
             <HelpCircle className="w-8 h-8 text-cyan-300 animate-pulse" />
           </div>
 
-          <p className="mt-2.5 font-display text-xs font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-300 to-amber-300 uppercase text-center">
+          <p className="app-anime-card-back-title mt-2.5 font-display text-xs font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-purple-300 to-amber-300 uppercase text-center">
             HIDDEN POWER
           </p>
           <p className="mt-1 text-[10px] font-bold text-purple-200/90 text-center">
@@ -177,24 +134,3 @@ export const AnimeCardView: React.FC<Props> = ({
     </motion.button>
   );
 };
-
-const StatMini: React.FC<{
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  animate?: boolean;
-  delay?: number;
-}> = ({ icon, label, value, animate, delay = 0 }) => (
-  <motion.div
-    initial={animate ? { opacity: 0, y: 6 } : false}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ delay, duration: 0.25 }}
-    className="rounded-md bg-white/5 px-0.5 py-0.5 flex flex-col items-center"
-  >
-    <div className="flex items-center gap-0.5">
-      {icon}
-      <span className="text-[7px] text-slate-400 font-bold">{label}</span>
-    </div>
-    <span className="font-display text-[10px] font-extrabold text-white leading-tight">{value}</span>
-  </motion.div>
-);

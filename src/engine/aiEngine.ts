@@ -3,21 +3,10 @@ import { AIDifficulty, AnimeCard, AnimeUniverse, RoundModifier } from '../types/
 
 function estimateCardValue(
   card: AnimeCard,
-  modifier: RoundModifier,
   isTrailing: boolean,
   playerVisibleCard?: AnimeCard
 ): number {
-  let score =
-    card.power +
-    card.speed * 0.25 +
-    card.intelligence * 0.22 +
-    card.durability * 0.16 +
-    card.energy * 0.22;
-
-  if (modifier.id === 'speed_surge') score += card.speed * 0.25;
-  if (modifier.id === 'mind_games') score += card.intelligence * 0.22;
-  if (modifier.id === 'energy_storm') score += card.energy * 0.18;
-  if (modifier.id === 'iron_clash') score += card.durability * 0.16;
+  let score = card.power;
 
   if (card.specialAbility.trigger === 'comeback_fury' && isTrailing) {
     score += card.specialAbility.powerValue;
@@ -32,11 +21,11 @@ function estimateCardValue(
     } else if (ELEMENT_CONFIG[playerVisibleCard.element].beats === card.element) {
       score -= 10;
     }
-    if (card.speed > playerVisibleCard.speed && card.specialAbility.trigger === 'speed_blitz') {
+    if (card.power > playerVisibleCard.power && card.specialAbility.trigger === 'speed_blitz') {
       score += card.specialAbility.powerValue * 0.7;
     }
     if (
-      card.intelligence > playerVisibleCard.intelligence &&
+      card.power > playerVisibleCard.power &&
       card.specialAbility.trigger === 'tactical_drain'
     ) {
       score += 12;
@@ -65,14 +54,14 @@ export function chooseAICard(params: {
 
   // Average expected value of a random hidden card + hidden ambush bonus
   const avgPoolScore =
-    ANIME_CHARACTERS.reduce((acc, c) => acc + estimateCardValue(c, modifier, isTrailing), 0) /
+    ANIME_CHARACTERS.reduce((acc, c) => acc + estimateCardValue(c, isTrailing), 0) /
     ANIME_CHARACTERS.length;
 
   const hiddenBonus = modifier.id === 'shadow_veil' ? 24 : 12;
   const hiddenExpected = avgPoolScore + hiddenBonus + 4; // +4 for hidden ability upside
 
   if (difficulty === 'normal') {
-    const visibleEst = estimateCardValue(aiVisibleCard, modifier, isTrailing);
+    const visibleEst = estimateCardValue(aiVisibleCard, isTrailing);
     const diff = visibleEst - hiddenExpected;
     if (diff > 8) return 'visible';
     if (diff < -8) return 'hidden';
@@ -80,7 +69,7 @@ export function chooseAICard(params: {
   }
 
   // Hard & Expert analyze the opponent's visible card too
-  const visibleEst = estimateCardValue(aiVisibleCard, modifier, isTrailing, playerVisibleCard);
+  const visibleEst = estimateCardValue(aiVisibleCard, isTrailing, playerVisibleCard);
 
   if (difficulty === 'hard') {
     return visibleEst >= hiddenExpected ? 'visible' : 'hidden';
@@ -93,12 +82,9 @@ export function chooseAICard(params: {
 
 export function drawRandomCard(
   excludeIds: string[] = [],
-  animeFilter: AnimeUniverse = 'Random'
+  animeFilter: AnimeUniverse = 'Attack on Titan'
 ): AnimeCard {
-  const byAnime =
-    animeFilter && animeFilter !== 'Random'
-      ? ANIME_CHARACTERS.filter((c) => c.anime === animeFilter)
-      : ANIME_CHARACTERS;
+  const byAnime = ANIME_CHARACTERS.filter((c) => c.anime === animeFilter);
   const basePool = byAnime.length > 0 ? byAnime : ANIME_CHARACTERS;
   const pool = basePool.filter((c) => !excludeIds.includes(c.id));
   const source = pool.length > 0 ? pool : basePool;
