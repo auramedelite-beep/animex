@@ -67,6 +67,7 @@ const payload = {
     sha256: sha256(apk),
     releaseNotes: {
       ar: [
+        'توحيد تقييم قوة الشخصيات على مقياس من 10 إلى 200.',
         'تحسين سرعة وسلاسة التنقل بين الأقسام.',
         'تحسين وضوح النصوص البنية والذهبية في الوضع النهاري.',
         'مشاركة نتيجة المباراة كصورة وإرسالها إلى التطبيقات.',
@@ -78,6 +79,7 @@ const payload = {
         'تحسينات الاتصال وإعادة المزامنة وسبب الانسحاب.',
       ],
       en: [
+        'Unified character power ratings on a scale from 10 to 200.',
         'Improved brown and gold text contrast in light mode.',
         'Share match results as an image with other apps.',
         'Smoother, faster navigation between sections.',
