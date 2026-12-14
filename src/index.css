@@ -309,6 +309,67 @@
   box-shadow: 0 0 0 2px rgba(8, 115, 145, 0.16), 0 6px 16px rgba(30, 41, 59, 0.16) !important;
 }
 
+.app-bottom-nav {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03)),
+    rgba(12, 16, 24, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.44),
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: blur(26px) saturate(155%);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+}
+
+.app-bottom-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% -20%, rgba(213, 176, 92, 0.16), transparent 58%);
+}
+
+.app-bottom-nav::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 0;
+  height: 1px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  opacity: 0.75;
+}
+
+.app-bottom-nav button {
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.28);
+}
+
+.app-bottom-nav-active {
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  box-shadow:
+    0 6px 18px rgba(213, 176, 92, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.app-bottom-nav button[aria-current='page'] > span:nth-of-type(2) {
+  filter: drop-shadow(0 3px 8px rgba(213, 176, 92, 0.28));
+}
+
+.app-bottom-nav-hint {
+  background: rgba(12, 16, 24, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
 :root[data-theme='light'] .app-theme-shell .app-anime-card-art-overlay {
   background-image: linear-gradient(to top, rgba(248, 250, 252, 0.98), rgba(248, 250, 252, 0.58) 42%, rgba(15, 23, 42, 0.12)) !important;
 }

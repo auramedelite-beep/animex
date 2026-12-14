@@ -124,7 +124,7 @@ export const BottomNav: React.FC<Props> = ({ active, lang, onNavigate }) => {
       <nav
         ref={navRef}
         aria-label={lang === 'ar' ? 'التنقل بين الأقسام' : 'Section navigation'}
-        className={`app-bottom-nav pointer-events-auto relative isolate mx-auto max-w-[360px] touch-none select-none rounded-3xl border border-white/25 bg-[#11151d]/95 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.38),inset_0_1px_1px_rgba(255,255,255,0.2)] ${
+        className={`app-bottom-nav pointer-events-auto relative isolate mx-auto w-full max-w-[360px] touch-none select-none rounded-[28px] border p-1.5 ${
           isScrubbing ? 'app-bottom-nav-scrubbing' : ''
         }`}
       >
